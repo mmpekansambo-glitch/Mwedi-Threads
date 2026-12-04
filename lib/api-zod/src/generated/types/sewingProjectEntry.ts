@@ -9,6 +9,11 @@
 export interface SewingProjectEntry {
   id: string;
   notes: string;
+  /**
+     * Private storage path of the note's photo, if any
+     * @nullable
+     */
+  photoPath: string | null;
   /** When the note was written */
   createdAt: Date;
   updatedAt: Date;

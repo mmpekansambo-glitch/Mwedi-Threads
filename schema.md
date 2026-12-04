@@ -99,6 +99,7 @@ erDiagram
         uuid id PK
         uuid project_id FK
         text notes
+        text photo_path
         timestamptz created_at
     }
     projects {
@@ -249,6 +250,7 @@ One row per knitting or crochet project.
 | counter | integer | yes | 0 | The plain counter on the project page. Never changes progress. |
 | total_spend_cents | integer | no | | What the maker spent, in hundredths of their currency (4250 = 42.50). Saving it doesn't change updated_at. |
 | hours_spent | double precision | no | | Total hours the project took, in half-hour steps. Logged once it's finished. |
+| card_photo_entry_id | uuid | no | | The progress note whose photo the maker picked for the project card (#125). Not a foreign key; the API clears it when that note or its photo goes. Saving it doesn't change updated_at. |
 | created_at | timestamp with time zone | yes | now | |
 | updated_at | timestamp with time zone | yes | now | Updated on every change except the counter. |
 
@@ -367,6 +369,8 @@ One row per sewing project in a maker's Sewing room.
 | completed_at | date | no | | Set when finished, cleared on reopening. |
 | total_spend_cents | integer | no | | What the maker spent, in hundredths of their currency. Saving it doesn't change updated_at. |
 | hours_spent | double precision | no | | Total hours the project took, in half-hour steps. Logged once it's finished. |
+| card_photo_entry_id | uuid | no | | A note of this project whose photo the maker picked for the card (#125). |
+| card_photo_fabric_id | uuid | no | | A fabric on this project whose print the maker picked for the card. At most one of the two is set. Neither is a foreign key: the API only shows a pick that still has a photo, otherwise the card shows the first fabric's print. Saving them doesn't change updated_at. |
 | created_at | timestamp with time zone | yes | now | |
 | updated_at | timestamp with time zone | yes | now | Updated on every change. |
 
@@ -447,13 +451,14 @@ One row per named set of machine settings on a sewing project. Every column but 
 
 ## sewing_project_entries
 
-One row per dated note in a sewing project's notes journal. Notes and a date only: no photo or progress amount.
+One row per dated note in a sewing project's notes journal. Notes, a date and an optional photo; no progress amount.
 
 | Column | Type | Required | Default | Notes |
 |---|---|---|---|---|
 | id | uuid | yes | random | Primary key. |
 | project_id | uuid | yes | | Links to `sewing_projects.id`. Deleted with the project. |
 | notes | text | yes | | Up to 2,000 characters. |
+| photo_path | text | no | | Private storage path under `sewing-notes/<project id>/` (#125). Removed from storage when the note, its photo or the project is deleted. |
 | created_at | timestamp with time zone | yes | now | When the note was written. The maker can move it to another day, never into the future. |
 | updated_at | timestamp with time zone | yes | now | |
 

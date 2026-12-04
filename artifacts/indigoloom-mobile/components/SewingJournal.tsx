@@ -2,10 +2,11 @@ import { useState, type RefObject } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { getGetSewingProjectQueryKey, useAddSewingProjectEntry, useDeleteSewingProjectEntry } from '@workspace/api-client-react';
-import type { SewingProject } from '@workspace/api-client-react';
+import { getGetSewingOverviewQueryKey, getGetSewingProjectQueryKey, getGetSewingProjectsQueryKey, setSewingProjectCardPhoto, useAddSewingProjectEntry, useDeleteSewingProjectEntry } from '@workspace/api-client-react';
+import type { SaveSewingProjectEntry, SewingProject } from '@workspace/api-client-react';
+import type { ImagePickerAsset } from 'expo-image-picker';
 import { FormFieldLabel, LoomButton, LoomText, fonts } from '@/components/loom';
-import { SwipeableNote, confirmDeleteNote } from '@/components/ProgressNote';
+import { CardPhotoButton, NotePhotoPicker, SavedSewingNotePhoto, SwipeableNote, confirmDeleteNote, uploadSewingNotePhoto } from '@/components/ProgressNote';
 import { showSignpost } from '@/components/Signpost';
 import { useSewingColors } from '@/hooks/useColors';
 
@@ -19,7 +20,20 @@ export function SewingJournal({ project, inputRef }: { project: SewingProject; i
   const remove = useDeleteSewingProjectEntry();
   const [text, setText] = useState('');
   const [message, setMessage] = useState('');
-  const refresh = () => { void client.invalidateQueries({ queryKey: getGetSewingProjectQueryKey(project.id) }); };
+  const [photo, setPhoto] = useState<ImagePickerAsset | null>(null);
+  const [saving, setSaving] = useState(false);
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: getGetSewingProjectQueryKey(project.id) });
+    void client.invalidateQueries({ queryKey: getGetSewingProjectsQueryKey() });
+    void client.invalidateQueries({ queryKey: getGetSewingOverviewQueryKey() });
+  };
+
+  // Puts a note's photo on the project card, or takes it off.
+  const toggleCardPhoto = (entryId: string) => {
+    setMessage('');
+    const chosen = project.cardPhotoEntryId === entryId;
+    setSewingProjectCardPhoto(project.id, { cardPhotoEntryId: chosen ? null : entryId, cardPhotoFabricId: null }).then(refresh, () => setMessage('We could not change the card photo. Please try again.'));
+  };
 
   // Saves the new note and says whether it went through.
   const save = async (): Promise<boolean> => {
@@ -28,13 +42,26 @@ export function SewingJournal({ project, inputRef }: { project: SewingProject; i
       return false;
     }
     setMessage('');
+    setSaving(true);
     try {
-      await add.mutateAsync({ sewingProjectId: project.id, data: { notes: text.trim() } });
+      const data: SaveSewingProjectEntry = { notes: text.trim() };
+      if (photo) {
+        const uploaded = await uploadSewingNotePhoto(project.id, photo);
+        if ('error' in uploaded) {
+          setMessage(uploaded.error);
+          return false;
+        }
+        data.photoPath = uploaded.photoPath;
+      }
+      await add.mutateAsync({ sewingProjectId: project.id, data });
     } catch {
       setMessage('We could not save this note. Please try again.');
       return false;
+    } finally {
+      setSaving(false);
     }
     setText('');
+    setPhoto(null);
     refresh();
     return true;
   };
@@ -65,8 +92,9 @@ export function SewingJournal({ project, inputRef }: { project: SewingProject; i
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <FormFieldLabel>What did you work on?</FormFieldLabel>
         <TextInput ref={inputRef} value={text} onChangeText={setText} placeholder="Cut the pieces, sewed the darts, tried on for fit…" placeholderTextColor={colors.mutedForeground} multiline numberOfLines={3} textAlignVertical="top" style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.input }]} testID="input-sewing-note" />
+        <NotePhotoPicker photo={photo} onPick={(picked) => { if (picked && 'error' in picked) setMessage(picked.error); else if (picked) setPhoto(picked); }} onRemove={() => setPhoto(null)} testID="button-pick-sewing-note-photo" />
         {message ? <LoomText accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 15, marginBottom: 11 }}>{message}</LoomText> : null}
-        <LoomButton title="Save note" icon="feather" onPress={() => { void save(); }} busy={add.isPending} disabled={!text.trim()} testID="button-save-sewing-note" />
+        <LoomButton title="Save note" icon="feather" onPress={() => { void save(); }} busy={saving} disabled={!text.trim()} testID="button-save-sewing-note" />
       </View>
       {project.entries.length ? project.entries.map((entry) => (
         <SwipeableNote key={entry.id} sewing onEdit={() => { void openNote(entry.id); }} onDelete={() => deleteNote(entry.id)} testID={`entry-sewing-note-${entry.id}`}>
@@ -75,6 +103,10 @@ export function SewingJournal({ project, inputRef }: { project: SewingProject; i
             <View style={{ flex: 1 }}>
               <LoomText style={[styles.meta, { color: colors.primaryText }]}>{new Date(entry.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</LoomText>
               <LoomText style={[styles.notes, { color: colors.foreground }]}>{entry.notes}</LoomText>
+              {entry.photoPath ? <>
+                <SavedSewingNotePhoto projectId={project.id} entryId={entry.id} />
+                <CardPhotoButton sewing chosen={project.cardPhotoEntryId === entry.id} onPress={() => toggleCardPhoto(entry.id)} testID={`button-card-photo-${entry.id}`} />
+              </> : null}
             </View>
           </View>
         </SwipeableNote>

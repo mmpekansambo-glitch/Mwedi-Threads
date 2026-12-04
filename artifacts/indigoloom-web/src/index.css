@@ -1509,3 +1509,12 @@ body { background: var(--n-page); color: var(--n-ink); }
 .board-tile-photo img, .board-tile-photo > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .board-tile-detail { margin-top: 2px; font-size: 12px; }
 .fabric-type-chart { margin-top: 30px; }
+
+/* Card photo (#125): the maker picks which photo a project's card shows. */
+.card-photo-mark { font-size: 12px; font-weight: 600; color: var(--n-acc); padding: 2px 8px; border-radius: 999px; background: var(--n-acc-wash); }
+.note-menu-list { width: 190px; }
+.fabric-card-with-action { display: flex; flex-direction: column; gap: 6px; }
+.fabric-card-with-action .fabric-card { flex: 1; }
+.card-photo-toggle { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px dashed var(--n-line-deep); border-radius: 999px; background: none; color: var(--n-sub); font: 600 13px var(--app-font-sans); cursor: pointer; }
+.card-photo-toggle:hover { color: var(--n-ink); border-color: var(--n-acc); }
+.card-photo-toggle.chosen { border-style: solid; border-color: var(--n-acc); color: var(--n-acc); background: var(--n-acc-wash); }

@@ -202,6 +202,11 @@ export interface ProjectYarn {
 
 export interface Project {
   id: string;
+  /**
+     * The progress note whose photo the maker chose for the project's card, if any
+     * @nullable
+     */
+  cardPhotoEntryId: string | null;
   title: string;
   craft: CraftType;
   status: ProjectStatus;
@@ -300,6 +305,27 @@ export interface ProjectTotals {
      * @nullable
      */
   hoursSpent?: number | null;
+}
+
+export interface ProjectCardPhoto {
+  /**
+     * A progress note of this project that has a photo, or null for the name tile
+     * @nullable
+     */
+  cardPhotoEntryId: string | null;
+}
+
+export interface SewingProjectCardPhoto {
+  /**
+     * A note of this project that has a photo
+     * @nullable
+     */
+  cardPhotoEntryId: string | null;
+  /**
+     * A stash fabric this project uses; the card shows its print close-up
+     * @nullable
+     */
+  cardPhotoFabricId: string | null;
 }
 
 export type ProjectDetail = Project & {
@@ -1578,6 +1604,11 @@ export interface UpdateSewingPattern {
 export interface SewingProjectEntry {
   id: string;
   notes: string;
+  /**
+     * Private storage path of the note's photo, if any
+     * @nullable
+     */
+  photoPath: string | null;
   /** When the note was written */
   createdAt: string;
   updatedAt: string;
@@ -1625,6 +1656,16 @@ export interface SewingProject {
   tools: SewingTool[];
   /** Named machine settings, in the order listed */
   machineSettings: SewingMachineSetting[];
+  /**
+     * The note whose photo the maker chose for the card, if any
+     * @nullable
+     */
+  cardPhotoEntryId: string | null;
+  /**
+     * The project fabric whose print the maker chose for the card, if any
+     * @nullable
+     */
+  cardPhotoFabricId: string | null;
   /** The project's notes journal, newest first */
   entries: SewingProjectEntry[];
   createdAt: string;
@@ -1639,6 +1680,11 @@ export interface SaveSewingProjectEntry {
   notes: string;
   /** When the note was written. Leave out for now (new notes) or to keep the date. */
   createdAt?: string;
+  /**
+     * A photo uploaded for this project's notes. Leave out to keep the photo, null removes it.
+     * @nullable
+     */
+  photoPath?: string | null;
 }
 
 export interface CreateSewingProject {

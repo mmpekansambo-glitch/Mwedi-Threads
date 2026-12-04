@@ -13,7 +13,7 @@ import {
   getGetStashYarnQueryKey, getGetStashYarnsQueryKey, getGetYarnCatalogQueryKey,
   getGetCatalogReviewsQueryKey, getGetCatalogReviewAccessQueryKey, getGetSkeinSuggestionsQueryKey, getGetStashYarnReviewsQueryKey,
   useGetCatalogReviewAccess, useGetCatalogReviews, useGetStashYarnReviews, useResolveCatalogReview,
-  requestFabricPhotoUpload, useCreateStashFabric, useDeleteStashFabric, useGetMyCrafts, useGetStashFabric, useGetStashFabrics, useUpdateMyCrafts, useUpdateMyCurrency, setProjectTotals, setSewingProjectTotals, useUpdateStashFabric,
+  requestFabricPhotoUpload, useCreateStashFabric, useDeleteStashFabric, useGetMyCrafts, useGetStashFabric, useGetStashFabrics, useUpdateMyCrafts, useUpdateMyCurrency, setProjectTotals, setSewingProjectTotals, setSewingProjectCardPhoto, useUpdateStashFabric,
   getGetMyCraftsQueryKey, getGetStashFabricQueryKey, getGetStashFabricsQueryKey,
   useCreateSewingProject, useDeleteSewingProject, useGetSewingOverview, useGetSewingProject, useGetSewingProjects, useUpdateSewingProject,
   getGetSewingOverviewQueryKey, getGetSewingProjectQueryKey, getGetSewingProjectsQueryKey,
@@ -79,7 +79,7 @@ import { trackEvent, trackSuccessfulAction } from '@/lib/analytics';
 import { Toaster } from '@/components/ui/toaster';
 import { SignpostHost, showSignpost } from '@/components/signpost';
 import { NEW_NOTE, NoteEditingProvider, useNoteEditing, useNoteEditor } from '@/components/note-editing';
-import { SewingJournal } from '@/components/sewing-journal';
+import { SewingJournal, sewingNotePhotoUrl } from '@/components/sewing-journal';
 import { ChosenPatternRow, PatternThumb, SewingPatternPicker, patternDetails, patternForApi, patternFormats, patternPhotoUrl, patternTypes, timesMadeLabel, type ChosenPattern } from '@/components/sewing-patterns';
 import { useAppearance, type AppearanceChoice } from '@/hooks/use-appearance';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -489,10 +489,18 @@ const statusLabels: Record<ProjectStatus, string> = { planning: 'Planning', in_p
 
 // A project on a board (#119): its photo, or its name in a craft font, pinned
 // at a slight tilt, with the status underneath.
+// The picture on a yarn project's card: the note photo the maker picked, or
+// the project's name until they pick one.
+function YarnCardArt({ project, className = '', pinned = false }: { project: Project; className?: string; pinned?: boolean }) {
+  return project.cardPhotoEntryId
+    ? <span className={pinned ? 'detail-pinned-photo' : `board-tile-photo ${className}`} data-testid={`img-card-photo-${project.id}`}><img src={`/api/projects/${project.id}/progress/${project.cardPhotoEntryId}/photo`} alt={project.title}/></span>
+    : <NameTile name={project.title} craft={project.craft === 'knitting' ? 'knitting' : 'crochet'} className={className}/>;
+}
+
 function ProjectCard({ project }: { project: Project }) {
   const style = { '--tilt': `${tiltFor(project.title)}deg` } as CSSProperties;
   return <div className="board-tile-wrap" style={style}><StarButton project={project} className="card-star"/><Link href={`/projects/${project.id}`} className="board-tile" data-testid={`card-project-${project.id}`}>
-    <NameTile name={project.title} craft={project.craft === 'knitting' ? 'knitting' : 'crochet'} className={`board-tile-art board-shape-${nameHash(project.title) % 3}`}/>
+    <YarnCardArt project={project} className={`board-tile-art board-shape-${nameHash(project.title) % 3}`}/>
     <h3 className="visually-hidden">{project.title}</h3>
     <span className="board-tile-meta"><span className={`board-status board-status-${project.status}`}>{statusLabels[project.status]}</span>{project.status !== 'completed' && project.completionPercent > 0 && <span>{project.completionPercent}%</span>}</span>
   </Link></div>;
@@ -1132,7 +1140,7 @@ function ProjectDetailView({ projectId }: { projectId: string }) {
   const craftLabel = project.craft === 'knitting' ? 'Knitting' : 'Crochet';
   return <PortalLayout active="projects">
     <Link href="/projects" className="back-link" data-testid="link-back-projects"><ArrowLeft size={16}/> Back to projects</Link>
-     <div className="detail-heading"><div className="detail-heading-copy"><div><h1 className="serif">{project.title}</h1><div className="detail-status"><StatusPill status={project.status}/><span>{craftLabel}</span>{project.startedAt && <span>Started {formatProjectDate(project.startedAt, project.startedAtPrecision)}</span>}</div></div><div className="detail-actions"><StarButton project={project} className="detail-star"/><button className="text-action" onClick={() => setEditing(!editing)} data-testid="button-edit-project">{editing ? 'Close edit' : 'Edit details'}</button><button className="text-action text-action-danger" aria-label="Delete project" onClick={() => setConfirmDelete(true)} data-testid="button-delete-project">Delete</button></div></div><PinnedSwatch tilt={2} pin={2} className="detail-pinned"><NameTile name={project.title} craft={project.craft === 'knitting' ? 'knitting' : 'crochet'}/></PinnedSwatch></div>
+     <div className="detail-heading"><div className="detail-heading-copy"><div><h1 className="serif">{project.title}</h1><div className="detail-status"><StatusPill status={project.status}/><span>{craftLabel}</span>{project.startedAt && <span>Started {formatProjectDate(project.startedAt, project.startedAtPrecision)}</span>}</div></div><div className="detail-actions"><StarButton project={project} className="detail-star"/><button className="text-action" onClick={() => setEditing(!editing)} data-testid="button-edit-project">{editing ? 'Close edit' : 'Edit details'}</button><button className="text-action text-action-danger" aria-label="Delete project" onClick={() => setConfirmDelete(true)} data-testid="button-delete-project">Delete</button></div></div><PinnedSwatch tilt={2} pin={2} className="detail-pinned"><YarnCardArt project={project} pinned/></PinnedSwatch></div>
     {finishUp && <FinishUpPrompt hours={project.hoursSpent} cents={project.totalSpendCents} currency={currency} onSaveHours={(hours) => saveTotals({ hoursSpent: hours })} onSaveSpend={(cents) => saveTotals({ totalSpendCents: cents })} onDone={closeFinishUp}/>}
     <SkeinSuggestions projectId={project.id}/>
     {confirmDelete && <div className="confirm-banner"><div><b>Delete this project?</b><span>This will permanently remove the project and its progress notes.</span></div><button className="button button-quiet" onClick={() => setConfirmDelete(false)} data-testid="button-cancel-delete">Cancel</button><button className="button button-danger" onClick={deleteProject} disabled={remove.isPending} data-testid="button-confirm-delete">{remove.isPending ? 'Removing…' : 'Delete project'}</button></div>}
@@ -1766,13 +1774,24 @@ function FabricForm({ fabric }: { fabric?: StashFabric }) {
   </PortalLayout>;
 }
 
+// The picture on a sewing project's card: the note photo or fabric the maker
+// picked, or the first fabric's print until they pick one, or the name when
+// the project has no fabric yet.
+function SewingCardArt({ project, className = '', pinned = false }: { project: SewingProject; className?: string; pinned?: boolean }) {
+  const photoClass = pinned ? 'detail-pinned-photo' : `board-tile-photo ${className}`;
+  if (project.cardPhotoEntryId) {
+    return <span className={photoClass} data-testid={`img-card-photo-${project.id}`}><img src={sewingNotePhotoUrl(project.id, project.cardPhotoEntryId)} alt={project.title}/></span>;
+  }
+  const fabric = project.fabrics.find((item) => item.stashFabricId === project.cardPhotoFabricId)?.fabric ?? project.fabrics[0]?.fabric;
+  return fabric
+    ? <span className={photoClass}><FabricPrintImage fabric={fabric} alt={`${fabricName(fabric)} print`}/></span>
+    : <NameTile name={project.title} craft="sewing" className={className}/>;
+}
+
 function SewingProjectCard({ project }: { project: SewingProject }) {
-  const first = project.fabrics[0]?.fabric;
   const style = { '--tilt': `${tiltFor(project.title)}deg` } as CSSProperties;
   return <div className="board-tile-wrap" style={style}><Link href={`/sewing/projects/${project.id}`} className="board-tile" data-testid={`card-sewing-project-${project.id}`}>
-    {first
-      ? <span className={`board-tile-art board-tile-photo board-shape-${nameHash(project.title) % 3}`}><FabricPrintImage fabric={first} alt={`${fabricName(first)} print`}/></span>
-      : <NameTile name={project.title} craft="sewing" className={`board-tile-art board-shape-${nameHash(project.title) % 3}`}/>}
+    <SewingCardArt project={project} className={`board-tile-art board-shape-${nameHash(project.title) % 3}`}/>
     <h3 className="visually-hidden">{project.title}</h3>
     <span className="board-tile-meta"><span className={`board-status board-status-${project.status}`}>{statusLabels[project.status]}</span>{project.status !== 'completed' && project.status !== 'planning' && <span>{labelFor(sewingStages, project.stage)}</span>}</span>
     {(project.patternName || project.sizeMade) && <span className="board-tile-meta board-tile-detail">{[project.patternName, project.sizeMade && `Size ${project.sizeMade}`].filter(Boolean).join(' · ')}</span>}
@@ -2058,6 +2077,12 @@ function SewingProjectDetailPage({ projectId }: { projectId: string }) {
     },
   });
   const current = stageIndex(project.stage);
+  const refreshAll = () => {
+    void client.invalidateQueries({ queryKey: getGetSewingProjectQueryKey(project.id) });
+    void client.invalidateQueries({ queryKey: getGetSewingProjectsQueryKey() });
+    void client.invalidateQueries({ queryKey: getGetSewingOverviewQueryKey() });
+  };
+  const pickCardFabric = (fabricId: string | null) => setSewingProjectCardPhoto(project.id, { cardPhotoEntryId: null, cardPhotoFabricId: fabricId }).then(refreshAll);
   return <PortalLayout active="sewingProjects">
     <Link href="/sewing/projects" className="back-link" data-testid="link-back-sewing-projects"><ArrowLeft size={16}/> Back to projects</Link>
     <div className="detail-heading">
@@ -2068,7 +2093,7 @@ function SewingProjectDetailPage({ projectId }: { projectId: string }) {
           <button className="text-action text-action-danger" aria-label="Delete project" onClick={() => setConfirmDelete(true)} data-testid="button-delete-sewing-project">Delete</button>
         </div>
       </div>
-      <PinnedSwatch tilt={2} pin={3} className="detail-pinned">{project.fabrics[0]?.fabric ? <span className="detail-pinned-photo"><FabricPrintImage fabric={project.fabrics[0].fabric} alt={`${fabricName(project.fabrics[0].fabric)} print`}/></span> : <NameTile name={project.title} craft="sewing"/>}</PinnedSwatch>
+      <PinnedSwatch tilt={2} pin={3} className="detail-pinned"><SewingCardArt project={project} pinned/></PinnedSwatch>
     </div>
     {confirmDelete && <div className="confirm-banner"><div><b>Delete this project?</b><span>Your fabric stays in your stash.</span></div><button className="button button-quiet" onClick={() => setConfirmDelete(false)}>Cancel</button><button className="button button-danger" onClick={deleteProject} disabled={remove.isPending} data-testid="button-confirm-delete-sewing-project">{remove.isPending ? 'Deleting…' : 'Delete project'}</button></div>}
     {finishUp && <FinishUpPrompt hours={project.hoursSpent} cents={project.totalSpendCents} currency={currency} onSaveHours={(hours) => saveTotals({ hoursSpent: hours })} onSaveSpend={(cents) => saveTotals({ totalSpendCents: cents })} onDone={closeFinishUp}/>}
@@ -2105,7 +2130,7 @@ function SewingProjectDetailPage({ projectId }: { projectId: string }) {
       {project.fitChanges && <div className="sewing-text"><h2>Fit changes</h2><p>{project.fitChanges}</p></div>}
       {project.notes && <div className="sewing-text"><h2>Notes</h2><p>{project.notes}</p></div>}
     </section>
-    <SewingJournal project={project} onChanged={() => { void client.invalidateQueries({ queryKey: getGetSewingProjectQueryKey(project.id) }); }} renderBar={(addNote) => <FloatingBar label={<>{project.title} · {project.status === 'completed' ? 'Finished' : labelFor(sewingStages, project.stage)}</>}>
+    <SewingJournal project={project} onChanged={refreshAll} renderBar={(addNote) => <FloatingBar label={<>{project.title} · {project.status === 'completed' ? 'Finished' : labelFor(sewingStages, project.stage)}</>}>
       {project.status !== 'completed' && (current < sewingStages.length - 1
         ? <button type="button" className="floating-bar-link" onClick={() => pickStage(sewingStages[current + 1]!.value)} disabled={update.isPending} data-testid="button-bar-next-stage">{labelFor(sewingStages, project.stage)} done</button>
         : <button type="button" className="floating-bar-link" onClick={finish} disabled={update.isPending} data-testid="button-bar-finish">Mark finished</button>)}
@@ -2113,7 +2138,7 @@ function SewingProjectDetailPage({ projectId }: { projectId: string }) {
     </FloatingBar>}/>
     <section className="sewing-detail-fabric" data-testid="sewing-detail-supplies">
       <div className="section-heading"><div><h2 className="serif">Supplies</h2></div></div>
-      <SuppliesList fabrics={project.fabrics} tools={project.tools} projectId={project.id}/>
+      <SuppliesList fabrics={project.fabrics} tools={project.tools} projectId={project.id} cardFabricId={project.cardPhotoFabricId} onCardFabric={pickCardFabric}/>
     </section>
   </PortalLayout>;
 }

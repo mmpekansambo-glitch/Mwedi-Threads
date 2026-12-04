@@ -158,6 +158,8 @@ export function sewingTablesSql(isolatedSchema: string): string {
       completed_at date,
       total_spend_cents integer,
       hours_spent double precision,
+      card_photo_entry_id uuid,
+      card_photo_fabric_id uuid,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );
@@ -239,6 +241,7 @@ export function sewingProjectEntriesSql(isolatedSchema: string): string {
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
       project_id uuid NOT NULL REFERENCES ${isolatedSchema}.sewing_projects(id) ON DELETE CASCADE,
       notes text NOT NULL,
+      photo_path text,
       created_at timestamptz NOT NULL DEFAULT now(),
       updated_at timestamptz NOT NULL DEFAULT now()
     );

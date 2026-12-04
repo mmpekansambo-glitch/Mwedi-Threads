@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Feather, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
-import { requestProgressPhotoUpload, useDeleteProgress, useUpdateProgress } from '@workspace/api-client-react';
+import { ArrowRight, Feather, ImageIcon, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
+import { requestProgressPhotoUpload, setProjectCardPhoto, useDeleteProgress, useUpdateProgress } from '@workspace/api-client-react';
 import type { ProgressEntry, ProjectDetail, UpdateProgress } from '@workspace/api-client-react';
 import { DateWheelField } from '@/components/date-wheel-field';
 import { ProgressAmountField, amountDraftFor, progressAmountForApi, type ProgressAmountDraft } from '@/components/progress-method';
@@ -29,8 +29,12 @@ export async function uploadProgressPhoto(projectId: string, photo: File): Promi
   }
 }
 
-// The ⋯ bubble on a journal note, with Edit and Delete.
-export function NoteMenu({ entryId, onEdit, onDelete }: { entryId: string; onEdit: () => void; onDelete: () => void }) {
+// The maker's pick for the project card, offered on notes that have a photo.
+export type CardPhotoChoice = { chosen: boolean; onToggle: () => void };
+
+// The ⋯ bubble on a journal note, with Edit and Delete, and the card photo
+// choice when the note has a photo.
+export function NoteMenu({ entryId, onEdit, onDelete, cardPhoto }: { entryId: string; onEdit: () => void; onDelete: () => void; cardPhoto?: CardPhotoChoice }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -51,6 +55,7 @@ export function NoteMenu({ entryId, onEdit, onDelete }: { entryId: string; onEdi
     <button type="button" className={`note-menu-bubble${menuOpen ? ' open' : ''}`} aria-label="Note options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)} data-testid={`button-note-menu-${entryId}`}><MoreHorizontal size={18}/></button>
     {menuOpen && <div className="note-menu-list" role="menu">
       <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onEdit(); }} data-testid={`button-edit-note-${entryId}`}><Pencil size={16}/> Edit note</button>
+      {cardPhoto && <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); cardPhoto.onToggle(); }} data-testid={`button-card-photo-${entryId}`}><ImageIcon size={16}/> {cardPhoto.chosen ? 'Take off the card' : 'Use as card photo'}</button>}
       <button type="button" role="menuitem" className="danger" onClick={() => { setMenuOpen(false); onDelete(); }} data-testid={`button-delete-note-${entryId}`}><Trash2 size={16}/> Delete note</button>
     </div>}
   </div>;
@@ -69,6 +74,12 @@ export function ProgressEntryCard({ project, entry, isLatest, onChanged, childre
   const remove = useDeleteProgress();
 
   const deleteNote = () => remove.mutate({ projectId: project.id, entryId: entry.id }, { onSuccess: onChanged });
+  const [cardError, setCardError] = useState(false);
+  const onCard = project.cardPhotoEntryId === entry.id;
+  const toggleCard = () => {
+    setCardError(false);
+    setProjectCardPhoto(project.id, { cardPhotoEntryId: onCard ? null : entry.id }).then(onChanged, () => setCardError(true));
+  };
 
   return <article className="timeline-entry" data-testid={`entry-progress-${entry.id}`}>
     <span className="timeline-marker"><Feather size={13}/></span>
@@ -77,11 +88,13 @@ export function ProgressEntryCard({ project, entry, isLatest, onChanged, childre
       : <div className="timeline-card loom-card">
         <div className="timeline-entry-top">
           <time>{new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date(entry.createdAt))}</time>
+          {onCard && <span className="card-photo-mark" data-testid={`text-card-photo-${entry.id}`}>Card photo</span>}
           <b>{entry.completionPercent}% complete</b>
-          <NoteMenu entryId={entry.id} onEdit={() => { setConfirmDelete(false); void notes.open(entry.id); }} onDelete={() => setConfirmDelete(true)}/>
+          <NoteMenu entryId={entry.id} onEdit={() => { setConfirmDelete(false); void notes.open(entry.id); }} onDelete={() => setConfirmDelete(true)} cardPhoto={entry.photoPath ? { chosen: onCard, onToggle: toggleCard } : undefined}/>
         </div>
         {confirmDelete && <div className="confirm-banner note-confirm"><div><b>Delete this note?</b><span>This can’t be undone.</span></div><button type="button" className="button button-quiet" onClick={() => setConfirmDelete(false)} data-testid={`button-cancel-delete-note-${entry.id}`}>Cancel</button><button type="button" className="button button-danger" onClick={deleteNote} disabled={remove.isPending} data-testid={`button-confirm-delete-note-${entry.id}`}>{remove.isPending ? 'Deleting…' : 'Delete note'}</button></div>}
         {remove.isError && <p className="mutation-error">We couldn’t delete that note. Please try again.</p>}
+        {cardError && <p className="mutation-error">We couldn’t change the card photo. Please try again.</p>}
         <p>{entry.notes}</p>
         {children}
         <ProgressBar value={entry.completionPercent}/>

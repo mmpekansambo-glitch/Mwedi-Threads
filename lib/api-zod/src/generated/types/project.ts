@@ -18,6 +18,11 @@ import type { ProjectYarn } from './projectYarn';
 
 export interface Project {
   id: string;
+  /**
+     * The progress note whose photo the maker chose for the project's card, if any
+     * @nullable
+     */
+  cardPhotoEntryId: string | null;
   title: string;
   craft: CraftType;
   status: ProjectStatus;

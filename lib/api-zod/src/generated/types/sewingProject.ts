@@ -57,6 +57,16 @@ export interface SewingProject {
   tools: SewingTool[];
   /** Named machine settings, in the order listed */
   machineSettings: SewingMachineSetting[];
+  /**
+     * The note whose photo the maker chose for the card, if any
+     * @nullable
+     */
+  cardPhotoEntryId: string | null;
+  /**
+     * The project fabric whose print the maker chose for the card, if any
+     * @nullable
+     */
+  cardPhotoFabricId: string | null;
   /** The project's notes journal, newest first */
   entries: SewingProjectEntry[];
   createdAt: Date;

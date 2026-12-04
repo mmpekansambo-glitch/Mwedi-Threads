@@ -99,6 +99,7 @@ function project(id: string, ownerId: string, title: string) {
     counter: 0,
     totalSpendCents: null,
     hoursSpent: null,
+    cardPhotoEntryId: null,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -277,7 +278,7 @@ class Query {
         id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
         ...this.rowValues,
         completionPercent: this.rowValues.completionPercent ?? 0,
-        ...(this.table === projectsTable ? { counter: 0, totalSpendCents: null, hoursSpent: null } : {}),
+        ...(this.table === projectsTable ? { counter: 0, totalSpendCents: null, hoursSpent: null, cardPhotoEntryId: null } : {}),
         createdAt: timestamp,
         updatedAt: timestamp,
       };

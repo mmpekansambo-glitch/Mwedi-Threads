@@ -55,6 +55,7 @@ import type {
   ProgressPhotoUploadRequest,
   ProgressPhotoUploadResponse,
   Project,
+  ProjectCardPhoto,
   ProjectCounter,
   ProjectDetail,
   ProjectTotals,
@@ -67,6 +68,7 @@ import type {
   SewingOverview,
   SewingPattern,
   SewingProject,
+  SewingProjectCardPhoto,
   SewingProjectEntry,
   SewingTool,
   SkeinSuggestion,
@@ -1095,6 +1097,95 @@ export const useSetProjectTotals = <TError = ErrorType<BadRequestResponse | Unau
         TContext
       > => {
       return useMutation(getSetProjectTotalsMutationOptions(options));
+    }
+
+export const getSetProjectCardPhotoUrl = (projectId: string,) => {
+
+
+
+
+  return `/api/projects/${projectId}/card-photo`
+}
+
+/**
+ * @summary Choose which note photo the project's card shows (null goes back to the name tile)
+ */
+export const setProjectCardPhoto = async (projectId: string,
+    projectCardPhoto: ProjectCardPhoto, options?: Parameters<typeof customFetch>[1]): Promise<ProjectCardPhoto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProjectCardPhoto>(getSetProjectCardPhotoUrl(projectId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(projectCardPhoto)
+  }
+);}
+
+
+
+
+
+export const getSetProjectCardPhotoMutationKey = () => ['setProjectCardPhoto'] as const;
+
+export const getSetProjectCardPhotoMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setProjectCardPhoto>>, TError,SetProjectCardPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setProjectCardPhoto>>, TError,SetProjectCardPhotoMutationVariables, TContext> => {
+
+const mutationKey = getSetProjectCardPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setProjectCardPhoto>>, SetProjectCardPhotoMutationVariables> = (props) => {
+          const {projectId,data} = props ?? {};
+
+          return  setProjectCardPhoto(projectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetProjectCardPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof setProjectCardPhoto>>>
+    export type SetProjectCardPhotoMutationBody = BodyType<ProjectCardPhoto>
+    export type SetProjectCardPhotoMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+    export type SetProjectCardPhotoMutationVariables = {projectId: string;data: BodyType<ProjectCardPhoto>}
+
+    /**
+ * @summary Choose which note photo the project's card shows (null goes back to the name tile)
+ */
+export const useSetProjectCardPhoto = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setProjectCardPhoto>>, TError,SetProjectCardPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setProjectCardPhoto>>,
+        TError,
+        SetProjectCardPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetProjectCardPhotoMutationOptions(options));
     }
 
 export const getAddProgressUrl = (projectId: string,) => {
@@ -4587,6 +4678,266 @@ export const useSetSewingProjectTotals = <TError = ErrorType<BadRequestResponse 
       > => {
       return useMutation(getSetSewingProjectTotalsMutationOptions(options));
     }
+
+export const getSetSewingProjectCardPhotoUrl = (sewingProjectId: string,) => {
+
+
+
+
+  return `/api/sewing-projects/${sewingProjectId}/card-photo`
+}
+
+/**
+ * @summary Choose the note photo or fabric photo the project's card shows (both null goes back to the first fabric's print)
+ */
+export const setSewingProjectCardPhoto = async (sewingProjectId: string,
+    sewingProjectCardPhoto: SewingProjectCardPhoto, options?: Parameters<typeof customFetch>[1]): Promise<SewingProjectCardPhoto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<SewingProjectCardPhoto>(getSetSewingProjectCardPhotoUrl(sewingProjectId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(sewingProjectCardPhoto)
+  }
+);}
+
+
+
+
+
+export const getSetSewingProjectCardPhotoMutationKey = () => ['setSewingProjectCardPhoto'] as const;
+
+export const getSetSewingProjectCardPhotoMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSewingProjectCardPhoto>>, TError,SetSewingProjectCardPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setSewingProjectCardPhoto>>, TError,SetSewingProjectCardPhotoMutationVariables, TContext> => {
+
+const mutationKey = getSetSewingProjectCardPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setSewingProjectCardPhoto>>, SetSewingProjectCardPhotoMutationVariables> = (props) => {
+          const {sewingProjectId,data} = props ?? {};
+
+          return  setSewingProjectCardPhoto(sewingProjectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetSewingProjectCardPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof setSewingProjectCardPhoto>>>
+    export type SetSewingProjectCardPhotoMutationBody = BodyType<SewingProjectCardPhoto>
+    export type SetSewingProjectCardPhotoMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+    export type SetSewingProjectCardPhotoMutationVariables = {sewingProjectId: string;data: BodyType<SewingProjectCardPhoto>}
+
+    /**
+ * @summary Choose the note photo or fabric photo the project's card shows (both null goes back to the first fabric's print)
+ */
+export const useSetSewingProjectCardPhoto = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setSewingProjectCardPhoto>>, TError,SetSewingProjectCardPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setSewingProjectCardPhoto>>,
+        TError,
+        SetSewingProjectCardPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetSewingProjectCardPhotoMutationOptions(options));
+    }
+
+export const getRequestSewingEntryPhotoUploadUrl = (sewingProjectId: string,) => {
+
+
+
+
+  return `/api/sewing-projects/${sewingProjectId}/entry-photo-upload`
+}
+
+/**
+ * @summary Request a private upload URL for a sewing note photo
+ */
+export const requestSewingEntryPhotoUpload = async (sewingProjectId: string,
+    progressPhotoUploadRequest: ProgressPhotoUploadRequest, options?: Parameters<typeof customFetch>[1]): Promise<ProgressPhotoUploadResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<ProgressPhotoUploadResponse>(getRequestSewingEntryPhotoUploadUrl(sewingProjectId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(progressPhotoUploadRequest)
+  }
+);}
+
+
+
+
+
+export const getRequestSewingEntryPhotoUploadMutationKey = () => ['requestSewingEntryPhotoUpload'] as const;
+
+export const getRequestSewingEntryPhotoUploadMutationOptions = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSewingEntryPhotoUpload>>, TError,RequestSewingEntryPhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestSewingEntryPhotoUpload>>, TError,RequestSewingEntryPhotoUploadMutationVariables, TContext> => {
+
+const mutationKey = getRequestSewingEntryPhotoUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestSewingEntryPhotoUpload>>, RequestSewingEntryPhotoUploadMutationVariables> = (props) => {
+          const {sewingProjectId,data} = props ?? {};
+
+          return  requestSewingEntryPhotoUpload(sewingProjectId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestSewingEntryPhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestSewingEntryPhotoUpload>>>
+    export type RequestSewingEntryPhotoUploadMutationBody = BodyType<ProgressPhotoUploadRequest>
+    export type RequestSewingEntryPhotoUploadMutationError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>
+    export type RequestSewingEntryPhotoUploadMutationVariables = {sewingProjectId: string;data: BodyType<ProgressPhotoUploadRequest>}
+
+    /**
+ * @summary Request a private upload URL for a sewing note photo
+ */
+export const useRequestSewingEntryPhotoUpload = <TError = ErrorType<BadRequestResponse | UnauthorizedResponse | NotFoundResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSewingEntryPhotoUpload>>, TError,RequestSewingEntryPhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestSewingEntryPhotoUpload>>,
+        TError,
+        RequestSewingEntryPhotoUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestSewingEntryPhotoUploadMutationOptions(options));
+    }
+
+export const getGetSewingEntryPhotoUrl = (sewingProjectId: string,
+    entryId: string,) => {
+
+
+
+
+  return `/api/sewing-projects/${sewingProjectId}/entries/${entryId}/photo`
+}
+
+/**
+ * @summary View a sewing note's photo
+ */
+export const getSewingEntryPhoto = async (sewingProjectId: string,
+    entryId: string, options?: Parameters<typeof customFetch>[1]): Promise<unknown> => {
+
+  return customFetch<unknown>(getGetSewingEntryPhotoUrl(sewingProjectId,entryId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSewingEntryPhotoQueryKey = (sewingProjectId: string,
+    entryId: string,) => {
+    return [
+    `/api/sewing-projects/${sewingProjectId}/entries/${entryId}/photo`
+    ] as const;
+    }
+
+
+export const getGetSewingEntryPhotoQueryOptions = <TData = Awaited<ReturnType<typeof getSewingEntryPhoto>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(sewingProjectId: string,
+    entryId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSewingEntryPhoto>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSewingEntryPhotoQueryKey(sewingProjectId,entryId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSewingEntryPhoto>>> = ({ signal }) => getSewingEntryPhoto(sewingProjectId,entryId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: sewingProjectId !== null && sewingProjectId !== undefined && entryId !== null && entryId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSewingEntryPhoto>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSewingEntryPhotoQueryResult = NonNullable<Awaited<ReturnType<typeof getSewingEntryPhoto>>>
+export type GetSewingEntryPhotoQueryError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>
+
+
+/**
+ * @summary View a sewing note's photo
+ */
+
+export function useGetSewingEntryPhoto<TData = Awaited<ReturnType<typeof getSewingEntryPhoto>>, TError = ErrorType<void | UnauthorizedResponse | NotFoundResponse>>(
+ sewingProjectId: string,
+    entryId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSewingEntryPhoto>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSewingEntryPhotoQueryOptions(sewingProjectId,entryId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getAddSewingProjectEntryUrl = (sewingProjectId: string,) => {
 

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, ilike, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, ilike, isNotNull, or, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import {
@@ -8,6 +8,9 @@ import {
   CreateProjectBody,
   CreateProjectResponse,
   DeleteProjectParams,
+  SetProjectCardPhotoBody,
+  SetProjectCardPhotoParams,
+  SetProjectCardPhotoResponse,
   SetProjectCounterBody,
   SetProjectCounterParams,
   SetProjectCounterResponse,
@@ -234,6 +237,16 @@ async function removeStoredProgressPhoto(req: Request, projectId: string, photoP
   } catch (error) {
     req.log.error({ err: error, projectId, photoPath }, "Could not delete stored progress photo");
   }
+}
+
+// A card can only show a photo that is still there, so the card goes back to
+// the name tile when its note or the note's photo goes. Leaves updatedAt alone
+// so the projects list keeps its order.
+async function clearCardPhoto(tx: Transaction | typeof db, projectId: string, entryId: string): Promise<void> {
+  await tx
+    .update(projectsTable)
+    .set({ cardPhotoEntryId: null, updatedAt: sql`${projectsTable.updatedAt}` })
+    .where(and(eq(projectsTable.id, projectId), eq(projectsTable.cardPhotoEntryId, entryId)));
 }
 
 async function saveWithYarns(
@@ -786,6 +799,42 @@ router.delete("/projects/:projectId/star", async (req, res): Promise<void> => {
   res.sendStatus(204);
 });
 
+// The maker picks which note photo the card shows; null goes back to the name tile.
+router.put("/projects/:projectId/card-photo", async (req, res): Promise<void> => {
+  const params = SetProjectCardPhotoParams.safeParse(req.params);
+  const body = SetProjectCardPhotoBody.safeParse(req.body);
+  if (!params.success || !body.success) {
+    res.status(400).json({ error: "Choose a note photo for the card." });
+    return;
+  }
+  const ownerId = getOwnerId(res);
+  const projectId = await findOwnedProjectId(ownerId, params.data.projectId);
+  if (!projectId) {
+    res.status(404).json({ error: "Project not found." });
+    return;
+  }
+  const entryId = body.data.cardPhotoEntryId;
+  if (entryId) {
+    const [entry] = await db
+      .select({ id: progressEntriesTable.id })
+      .from(progressEntriesTable)
+      .where(and(
+        eq(progressEntriesTable.id, entryId),
+        eq(progressEntriesTable.projectId, projectId),
+        isNotNull(progressEntriesTable.photoPath),
+      ));
+    if (!entry) {
+      res.status(400).json({ error: "Choose a note of this project that has a photo." });
+      return;
+    }
+  }
+  await db
+    .update(projectsTable)
+    .set({ cardPhotoEntryId: entryId, updatedAt: sql`${projectsTable.updatedAt}` })
+    .where(and(eq(projectsTable.id, projectId), eq(projectsTable.ownerId, ownerId)));
+  res.json(SetProjectCardPhotoResponse.parse({ cardPhotoEntryId: entryId }));
+});
+
 router.post(
   "/projects/:projectId/progress-photo-upload",
   async (req, res): Promise<void> => {
@@ -913,6 +962,7 @@ router.delete(
       res.status(404).json({ error: "Progress photo not found." });
       return;
     }
+    await clearCardPhoto(db, entry.projectId, entry.id);
     res.sendStatus(204);
   },
 );
@@ -1021,6 +1071,7 @@ router.patch(
         })
         .where(eq(progressEntriesTable.id, entry.id))
         .returning();
+      if (photoPath === null) await clearCardPhoto(tx, project.id, entry.id);
       const after = await latestProgressEntry(tx, project.id);
       const sections = progress?.ok && after?.id === entry.id ? progress.progressSections : undefined;
       if (before?.id !== after?.id || before?.completionPercent !== after?.completionPercent || sections) {
@@ -1056,6 +1107,7 @@ router.delete(
     await db.transaction(async (tx) => {
       const before = await latestProgressEntry(tx, project.id);
       await tx.delete(progressEntriesTable).where(eq(progressEntriesTable.id, entry.id));
+      await clearCardPhoto(tx, project.id, entry.id);
       const after = await latestProgressEntry(tx, project.id);
       if (before?.id !== after?.id) {
         await setProjectProgress(tx, ownerId, project, after?.completionPercent ?? 0);

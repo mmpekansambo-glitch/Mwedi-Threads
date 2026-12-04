@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { setProjectTotals, useAddProgress, useDeleteProgress, useDeleteProgressPhoto, useDeleteProject, useGetProject, getGetDashboardQueryKey, getGetProjectQueryKey, getGetProjectsQueryKey, getGetSkeinSuggestionsQueryKey } from '@workspace/api-client-react';
+import { setProjectCardPhoto, setProjectTotals, useAddProgress, useDeleteProgress, useDeleteProgressPhoto, useDeleteProject, useGetProject, getGetDashboardQueryKey, getGetProjectQueryKey, getGetProjectsQueryKey, getGetSkeinSuggestionsQueryKey } from '@workspace/api-client-react';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Feather } from '@expo/vector-icons';
@@ -20,7 +20,7 @@ import { FinishUpPrompt, HoursRow, SpendRow } from '@/components/ProjectTotals';
 import { useCrafts } from '@/components/Crafts';
 import type { ProjectDetail, ProjectTotals } from '@workspace/api-client-react';
 import { showSignpost } from '@/components/Signpost';
-import { SavedProgressPhoto, SwipeableNote, confirmDeleteNote, pickProgressPhoto, uploadProgressPhoto } from '@/components/ProgressNote';
+import { CardPhotoButton, SavedProgressPhoto, SwipeableNote, confirmDeleteNote, pickProgressPhoto, uploadProgressPhoto } from '@/components/ProgressNote';
 import { useColors } from '@/hooks/useColors';
 
 export default function ProjectDetailScreen() {
@@ -155,6 +155,12 @@ export default function ProjectDetailScreen() {
     });
   });
 
+  // Puts a note's photo on the project card, or takes it off.
+  const toggleCardPhoto = (entryId: string, chosen: boolean) => {
+    setMessage('');
+    setProjectCardPhoto(id, { cardPhotoEntryId: chosen ? null : entryId }).then(invalidate, () => setMessage('We could not change the card photo. Please try again.'));
+  };
+
   const deleteEntryPhoto = (entryId: string) => {
     setMessage('');
     setRemovingPhotoEntryId(entryId);
@@ -187,7 +193,9 @@ export default function ProjectDetailScreen() {
               <LoomText serif accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{project.title}</LoomText>
               <View style={styles.statusLine}><StatusChip status={project.status} /><LoomText style={{ color: colors.mutedForeground, fontSize: 14 }}>{project.craft === 'knitting' ? 'Knitting' : 'Crochet'} · {project.completionPercent}%</LoomText></View>
             </View>
-            <PinnedSwatch colors={colors} tilt={2} pin={2} style={styles.pinned}><NameTile name={project.title} craft={project.craft === 'knitting' ? 'knitting' : 'crochet'} size={92} /></PinnedSwatch>
+            <PinnedSwatch colors={colors} tilt={2} pin={2} style={styles.pinned}>{project.cardPhotoEntryId
+              ? <SavedProgressPhoto projectId={project.id} entryId={project.cardPhotoEntryId} style={{ width: 92, height: 92, marginTop: 0, borderRadius: 0 }} />
+              : <NameTile name={project.title} craft={project.craft === 'knitting' ? 'knitting' : 'crochet'} size={92} />}</PinnedSwatch>
           </View>
           <ProgressBar value={project.completionPercent} />
           {progressDetail(project, latestProgressValue) ? <LoomText style={{ color: colors.primaryText, fontFamily: fonts.semibold, fontSize: 15, marginTop: 9 }} testID="text-progress-detail">{progressDetail(project, latestProgressValue)}</LoomText> : null}
@@ -266,6 +274,7 @@ export default function ProjectDetailScreen() {
                         {removingPhotoEntryId === entry.id ? 'Removing photo…' : 'Remove photo'}
                       </LoomText>
                     </Pressable>
+                    <CardPhotoButton chosen={project.cardPhotoEntryId === entry.id} onPress={() => toggleCardPhoto(entry.id, project.cardPhotoEntryId === entry.id)} testID={`button-card-photo-${entry.id}`} />
                   </> : null}
                 </View>
               </View>

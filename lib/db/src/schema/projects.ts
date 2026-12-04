@@ -90,6 +90,10 @@ export const projectsTable = pgTable("projects", {
   totalSpendCents: integer("total_spend_cents"),
   // Total hours the project took, in half-hour steps, logged once it's finished.
   hoursSpent: doublePrecision("hours_spent"),
+  // The progress note whose photo the maker chose for the project's card.
+  // Not a foreign key, since notes already point at projects; the API clears
+  // it when that note or its photo goes.
+  cardPhotoEntryId: uuid("card_photo_entry_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
