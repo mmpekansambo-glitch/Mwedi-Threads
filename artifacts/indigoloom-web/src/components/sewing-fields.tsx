@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useKeepOnScreen } from '@/hooks/use-keep-on-screen';
 import { ChevronRight, Pencil, Plus, X } from 'lucide-react';
 import type { SewingMachineSetting, SewingNeedleSize, SewingNeedleType, SewingPresserFoot, SewingProject, SewingStage, SewingStitch } from '@workspace/api-client-react';
 import { Wheel } from '@/components/date-wheel-field';
@@ -79,6 +80,7 @@ export function TapWheelRow({ label, shown, wheels, onDone, onClear, testId }: {
   onClear: () => void;
   testId: string;
 }) {
+  const keepOnScreen = useKeepOnScreen<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<number[]>([]);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -101,7 +103,7 @@ export function TapWheelRow({ label, shown, wheels, onDone, onClear, testId }: {
       <b>{label}</b>{shown ? <span className="tap-row-value">{shown}</span> : <span className="tap-row-add">Add <ChevronRight size={15}/></span>}
     </button>
     {shown && <button type="button" className="date-wheel-clear" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => { onClear(); setOpen(false); }} data-testid={`${testId}-clear`}><X size={16}/></button>}
-    {open && <div className="date-wheel-panel" role="dialog" aria-label={label}>
+    {open && <div ref={keepOnScreen} className="date-wheel-panel" role="dialog" aria-label={label}>
       <div className="date-wheels" style={{ gridTemplateColumns: `repeat(${wheels.length}, 1fr)` }}>
         <div className="date-wheel-band" aria-hidden="true"/>
         {wheels.map((wheel, place) => <Wheel key={wheel.label} label={wheel.label} items={wheel.items} index={draft[place] ?? 0} onChange={(index) => setDraft((current) => current.map((value, at) => (at === place ? index : value)))} testId={`${testId}-wheel-${place}`}/>)}

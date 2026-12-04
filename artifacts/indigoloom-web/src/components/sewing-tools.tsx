@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useKeepOnScreen } from '@/hooks/use-keep-on-screen';
 import type { SewingTool, SewingToolCategory, SewingToolSection } from '@workspace/api-client-react';
 import { Wheel } from '@/components/date-wheel-field';
 import {
@@ -133,6 +134,7 @@ function GroupWheelField({ group, options, value, onChange }: {
   value: SewingToolCategory | '';
   onChange: (value: SewingToolCategory) => void;
 }) {
+  const keepOnScreen = useKeepOnScreen<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(0);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -163,7 +165,7 @@ function GroupWheelField({ group, options, value, onChange }: {
     <button type="button" className={`date-wheel-trigger${chosenHere ? ' chosen' : ' empty'}`} aria-labelledby={`${testId}-label`} aria-haspopup="dialog" aria-expanded={open} onClick={openPicker} data-testid={testId}>
       <Icon size={17}/><span>{chosenHere?.label ?? 'Choose'}</span>
     </button>
-    {open && <div className="date-wheel-panel tool-type-panel" role="dialog" aria-label={group}>
+    {open && <div ref={keepOnScreen} className="date-wheel-panel tool-type-panel" role="dialog" aria-label={group}>
       <div className="date-wheels tool-type-wheels">
         <div className="date-wheel-band" aria-hidden="true"/>
         <Wheel label={group} items={options.map((item) => item.label)} index={draft} onChange={setDraft} testId={`${testId}-wheel`}/>

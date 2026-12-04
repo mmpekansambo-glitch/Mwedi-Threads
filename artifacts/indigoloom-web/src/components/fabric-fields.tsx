@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useKeepOnScreen } from '@/hooks/use-keep-on-screen';
 import { Camera, X, type LucideIcon } from 'lucide-react';
 import type { FabricConstruction, FabricPrint, FabricType, FabricUnit, StashFabric } from '@workspace/api-client-react';
 import { Wheel } from '@/components/date-wheel-field';
@@ -122,6 +123,7 @@ export function OptionWheelField<T extends string>({ id, label, required, option
   testId: string;
   error?: string;
 }) {
+  const keepOnScreen = useKeepOnScreen<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(0);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -154,7 +156,7 @@ export function OptionWheelField<T extends string>({ id, label, required, option
       {value && !required && <button type="button" className="date-wheel-clear" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => { onChange(''); setOpen(false); }} data-testid={`${testId}-clear`}><X size={16}/></button>}
     </div>
     {error && <span className="field-error">{error}</span>}
-    {open && <div className="date-wheel-panel" role="dialog" aria-label={label}>
+    {open && <div ref={keepOnScreen} className="date-wheel-panel" role="dialog" aria-label={label}>
       <div className="date-wheels weight-wheels">
         <div className="date-wheel-band" aria-hidden="true"/>
         <Wheel label={label} items={options.map((item) => item.label)} index={draft} onChange={setDraft} testId={`${testId}-wheel`}/>
