@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useKeepOnScreen } from '@/hooks/use-keep-on-screen';
 import { Layers, Plus, Trash2, X } from 'lucide-react';
 import { nameKey } from '@workspace/api-client-react';
 import type { GeneralColor, YarnBlendPart, YarnWeight } from '@workspace/api-client-react';
@@ -62,6 +63,7 @@ export function GeneralColorPicker({ value, onChange }: { value: GeneralColor | 
 
 // Picks a yarn weight with the same scroll wheel as the project dates.
 export function WeightWheelField({ value, onChange }: { value: YarnWeight | null; onChange: (value: YarnWeight | null) => void }) {
+  const keepOnScreen = useKeepOnScreen<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(0);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -92,7 +94,7 @@ export function WeightWheelField({ value, onChange }: { value: YarnWeight | null
       </button>
       {value && <button type="button" className="date-wheel-clear" aria-label="Clear weight" onClick={() => { onChange(null); setOpen(false); }} data-testid="input-stash-weight-clear"><X size={16}/></button>}
     </div>
-    {open && <div className="date-wheel-panel" role="dialog" aria-label="Weight">
+    {open && <div ref={keepOnScreen} className="date-wheel-panel" role="dialog" aria-label="Weight">
       <div className="date-wheels weight-wheels">
         <div className="date-wheel-band" aria-hidden="true"/>
         <Wheel label="Weight" items={yarnWeights.map((item) => item.label)} index={draft} onChange={setDraft} testId="input-stash-weight-wheel"/>

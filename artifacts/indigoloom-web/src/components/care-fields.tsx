@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useKeepOnScreen } from '@/hooks/use-keep-on-screen';
 import { ChevronRight, Plus, X } from 'lucide-react';
 import { careGroups, careOption, hasCare, noCare } from '@workspace/api-client-react';
 import type { CareGroup, CareShape, FabricCare } from '@workspace/api-client-react';
@@ -12,6 +13,7 @@ export function CareSymbol({ shape, size = 30, label }: { shape: CareShape; size
 }
 
 function CareRow({ group, value, onChange }: { group: CareGroup; value: string | null; onChange: (value: string | null) => void }) {
+  const keepOnScreen = useKeepOnScreen<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const chosen = careOption(group, value);
@@ -35,7 +37,7 @@ function CareRow({ group, value, onChange }: { group: CareGroup; value: string |
       <b>{group.label}</b>{chosen ? <span className="tap-row-value"><CareSymbol shape={chosen.shape}/>{chosen.label}</span> : <span className="tap-row-add">Choose <ChevronRight size={15}/></span>}
     </button>
     {chosen && <button type="button" className="date-wheel-clear" aria-label={`Clear ${group.label.toLowerCase()}`} onClick={() => { onChange(null); setOpen(false); }} data-testid={`${testId}-clear`}><X size={16}/></button>}
-    {open && <div className="date-wheel-panel care-panel" role="dialog" aria-label={group.label}>
+    {open && <div ref={keepOnScreen} className="date-wheel-panel care-panel" role="dialog" aria-label={group.label}>
       <div className="care-grid" role="radiogroup" aria-label={group.label}>
         {group.options.map((option) => <button key={option.value} type="button" role="radio" aria-checked={option.value === value} className={`care-tile${option.value === value ? ' selected' : ''}`} onClick={() => { onChange(option.value); setOpen(false); }} data-testid={`${testId}-${option.value}`}>
           <CareSymbol shape={option.shape} size={38}/><span>{option.label}</span>

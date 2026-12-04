@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useKeepOnScreen } from '@/hooks/use-keep-on-screen';
 import { Check, X } from 'lucide-react';
 import { Wheel } from '@/components/date-wheel-field';
 import { currencySymbol, formatSpend, parseSpend, spendDraft } from '@/lib/money';
@@ -52,6 +53,7 @@ export function SpendRow({ cents, currency, onSave }: {
 
 // Total hours as one detail row: tap to pick whole hours and an optional half.
 export function HoursRow({ hours, onSave }: { hours: number | null; onSave: (hours: number | null) => Promise<unknown> }) {
+  const keepOnScreen = useKeepOnScreen<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<[number, number]>([0, 0]);
   const [error, setError] = useState('');
@@ -83,7 +85,7 @@ export function HoursRow({ hours, onSave }: { hours: number | null; onSave: (hou
     <dt>Hours</dt>
     <dd>
       <button type="button" className="spend-value" aria-haspopup="dialog" aria-expanded={open} onClick={() => { setDraft(wheelsFromHours(hours)); setError(''); setOpen(!open); }} data-testid="button-hours">{hours === null ? 'Add' : formatHours(hours)}</button>
-      {open && <div className="date-wheel-panel hours-panel" role="dialog" aria-label="Hours">
+      {open && <div ref={keepOnScreen} className="date-wheel-panel hours-panel" role="dialog" aria-label="Hours">
         <div className="date-wheels hours-wheels">
           <div className="date-wheel-band" aria-hidden="true"/>
           <Wheel label="Hours" items={hourItems.whole} index={draft[0]} onChange={(index) => setDraft(([, half]) => [index, half])} testId="wheel-hours"/>

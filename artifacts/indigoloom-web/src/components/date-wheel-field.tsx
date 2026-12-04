@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useKeepOnScreen } from '@/hooks/use-keep-on-screen';
 import { CalendarDays, X } from 'lucide-react';
 
 export type DatePrecision = 'month' | 'day';
@@ -94,6 +95,7 @@ export function DateWheelField({ id, label, value, precision, onValueChange, onP
   onPrecisionChange: (precision: DatePrecision) => void;
   testId: string;
 }) {
+  const keepOnScreen = useKeepOnScreen<HTMLDivElement>();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => draftFromValue(value, precision));
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -151,7 +153,7 @@ export function DateWheelField({ id, label, value, precision, onValueChange, onP
       </button>
       {value && <button type="button" className="date-wheel-clear" aria-label={`Clear ${label}`} onClick={() => { onValueChange(''); setOpen(false); }} data-testid={`${testId}-clear`}><X size={16}/></button>}
     </div>
-    {open && <div className="date-wheel-panel" role="dialog" aria-label={label}>
+    {open && <div ref={keepOnScreen} className="date-wheel-panel" role="dialog" aria-label={label}>
       <div className="date-wheels">
         <div className="date-wheel-band" aria-hidden="true"/>
         <Wheel label="Month" items={monthNames} index={draft.month} onChange={(month) => update({ month })} testId={`${testId}-month`}/>
