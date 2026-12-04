@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { Camera, Plus, Scissors, Shirt, X } from 'lucide-react';
+import { Camera, Check, ImageIcon, Plus, Scissors, Shirt, X } from 'lucide-react';
 import {
   getGetSewingOverviewQueryKey, getGetSewingToolsQueryKey, getGetStashFabricsQueryKey, requestFabricPhotoUpload,
   useCreateSewingTool, useCreateStashFabric, useGetSewingTools, useGetStashFabrics,
@@ -212,19 +212,32 @@ function QuickToolForm({ onAdded, onClose }: { onAdded: (tool: SewingTool) => vo
 }
 
 // The project page's read-only Supplies list; each item opens where it's kept.
-export function SuppliesList({ fabrics, tools, projectId }: {
+export function SuppliesList({ fabrics, tools, projectId, cardFabricId, onCardFabric }: {
   fabrics: Array<{ stashFabricId: string; amountUsed: number | null; fabric: StashFabric }>;
   tools: SewingTool[];
   projectId: string;
+  // The fabric the maker picked for the project card, and how to change it.
+  cardFabricId?: string | null;
+  onCardFabric?: (fabricId: string | null) => Promise<void>;
 }) {
+  const [cardError, setCardError] = useState(false);
+  const pickCard = (fabricId: string | null) => {
+    setCardError(false);
+    onCardFabric?.(fabricId).catch(() => setCardError(true));
+  };
   if (!fabrics.length && !tools.length) {
     return <p className="notes-empty">No supplies on this project yet. <Link href={`/sewing/projects/${projectId}/edit`}>Add supplies</Link></p>;
   }
   return <>{fabrics.length > 0 && <h3 className="supplies-group">Fabric</h3>}
-    {fabrics.length > 0 && <div className="fabric-grid">{fabrics.map((item) => <Link key={item.stashFabricId} href={`/sewing/fabric/${item.stashFabricId}`} className="fabric-card lift" data-testid={`card-project-fabric-${item.stashFabricId}`}>
+    {fabrics.length > 0 && <div className="fabric-grid">{fabrics.map((item) => <div key={item.stashFabricId} className="fabric-card-with-action"><Link href={`/sewing/fabric/${item.stashFabricId}`} className="fabric-card lift" data-testid={`card-project-fabric-${item.stashFabricId}`}>
       <span className="fabric-swatch"><FabricPrintImage fabric={item.fabric} alt={`${fabricName(item.fabric)} print`} needsPhotoLabel/></span>
       <span className="fabric-card-body"><h3>{fabricName(item.fabric)}</h3>{item.amountUsed !== null && <span className="fabric-card-size">Uses {fabricAmount(item.amountUsed, item.fabric.unit)}</span>}</span>
-    </Link>)}</div>}
+    </Link>
+      {onCardFabric && item.fabric.photoCount > 0 && (cardFabricId === item.stashFabricId
+        ? <button type="button" className="card-photo-toggle chosen" aria-pressed="true" title="Take this fabric off the card" onClick={() => pickCard(null)} data-testid={`button-card-fabric-${item.stashFabricId}`}><Check size={14}/> Card photo</button>
+        : <button type="button" className="card-photo-toggle" aria-pressed="false" onClick={() => pickCard(item.stashFabricId)} data-testid={`button-card-fabric-${item.stashFabricId}`}><ImageIcon size={14}/> Use as card photo</button>)}
+    </div>)}</div>}
+    {cardError && <p className="mutation-error">We couldn’t change the card photo. Please try again.</p>}
     {tools.length > 0 && <h3 className="supplies-group">Notions and tools</h3>}
     {tools.length > 0 && <div className="tool-list">{tools.map((tool) => <Link key={tool.id} href={`/sewing/tools/${tool.id}`} className="tool-row lift" data-testid={`card-tool-${tool.id}`}>
       <ToolThumb tool={tool}/>

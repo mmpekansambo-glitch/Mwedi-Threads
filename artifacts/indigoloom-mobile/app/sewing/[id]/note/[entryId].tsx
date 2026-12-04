@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { getGetSewingProjectQueryKey, useGetSewingProject, useUpdateSewingProjectEntry } from '@workspace/api-client-react';
+import { getGetSewingProjectQueryKey, getGetSewingProjectsQueryKey, useGetSewingProject, useUpdateSewingProjectEntry } from '@workspace/api-client-react';
+import type { ImagePickerAsset } from 'expo-image-picker';
 import type { SaveSewingProjectEntry, SewingProject, SewingProjectEntry } from '@workspace/api-client-react';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardAwareScrollViewCompat } from '@/components/KeyboardAwareScrollViewCompat';
 import { FormFieldLabel, LoadingState, LoomButton, LoomText, SignedInGate, fonts } from '@/components/loom';
 import { ProjectDateField, type ProjectDatePrecision } from '@/components/ProjectDateField';
+import { NotePhotoPicker, SavedSewingNotePhoto, uploadSewingNotePhoto } from '@/components/ProgressNote';
 import { useSewingColors } from '@/hooks/useColors';
 
 const pad2 = (value: number) => String(value).padStart(2, '0');
@@ -46,10 +48,13 @@ function EditNoteForm({ project, entry }: { project: SewingProject; entry: Sewin
   const [day, setDay] = useState(localDay(written));
   const [precision, setPrecision] = useState<ProjectDatePrecision>('day');
   const [error, setError] = useState('');
+  const [keepPhoto, setKeepPhoto] = useState(Boolean(entry.photoPath));
+  const [newPhoto, setNewPhoto] = useState<ImagePickerAsset | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => setError(''), [notes, day]);
 
-  const save = () => {
+  const save = async () => {
     if (!notes.trim()) return setError('Write a note first.');
     if (!day || precision !== 'day') return setError('Choose the day you wrote this note.');
     if (day > localDay(new Date())) return setError('The date can’t be in the future.');
@@ -61,9 +66,19 @@ function EditNoteForm({ project, entry }: { project: SewingProject; entry: Sewin
       moved.setFullYear(year, month - 1, date);
       data.createdAt = moved.toISOString();
     }
+    if (newPhoto) {
+      setUploading(true);
+      const uploaded = await uploadSewingNotePhoto(project.id, newPhoto);
+      setUploading(false);
+      if ('error' in uploaded) return setError(uploaded.error);
+      data.photoPath = uploaded.photoPath;
+    } else if (entry.photoPath && !keepPhoto) {
+      data.photoPath = null;
+    }
     update.mutate({ sewingProjectId: project.id, entryId: entry.id, data }, {
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: getGetSewingProjectQueryKey(project.id) });
+        void client.invalidateQueries({ queryKey: getGetSewingProjectsQueryKey() });
         router.back();
       },
       onError: () => setError('Your changes didn’t save this time. Please try again.'),
@@ -76,8 +91,15 @@ function EditNoteForm({ project, entry }: { project: SewingProject; entry: Sewin
         <FormFieldLabel>What did you work on?</FormFieldLabel>
         <TextInput value={notes} onChangeText={setNotes} multiline numberOfLines={3} textAlignVertical="top" style={[styles.input, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.input }]} testID="input-edit-note" />
         <ProjectDateField label="Date" value={day} precision={precision} onChange={setDay} onPrecisionChange={setPrecision} testID="input-edit-note-date" />
+        <NotePhotoPicker
+          photo={newPhoto}
+          saved={entry.photoPath && keepPhoto ? <SavedSewingNotePhoto projectId={project.id} entryId={entry.id} style={{ height: 190, marginTop: 0 }} /> : undefined}
+          onPick={(picked) => { if (picked && 'error' in picked) setError(picked.error); else if (picked) setNewPhoto(picked); }}
+          onRemove={() => { if (newPhoto) setNewPhoto(null); else setKeepPhoto(false); }}
+          testID="button-pick-edit-note-photo"
+        />
         {error ? <LoomText accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 15, marginBottom: 12 }}>{error}</LoomText> : null}
-        <LoomButton title="Save changes" icon="check" onPress={save} busy={update.isPending} disabled={!notes.trim()} testID="button-save-edit-note" />
+        <LoomButton title="Save changes" icon="check" onPress={() => { void save(); }} busy={update.isPending || uploading} disabled={!notes.trim()} testID="button-save-edit-note" />
       </View>
     </KeyboardAwareScrollViewCompat>
   );

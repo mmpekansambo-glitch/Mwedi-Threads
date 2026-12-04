@@ -393,4 +393,82 @@ describe.skipIf(!databaseUrl)("sewing projects against PostgreSQL", () => {
     expect(overview.recentProjects[0].title).toBe("Shirt");
     expect((await request("/sewing-overview")).status).toBe(401);
   });
+  it("keeps an optional photo on a note and lets the maker pick the card photo", async () => {
+    const linen = await addFabric(ownerA);
+    const cotton = await addFabric(ownerA, { fabricType: "cotton" });
+    const project = await read(await request("/sewing-projects", {
+      method: "POST", user: ownerA,
+      body: { title: "Card photo dress", fabrics: [{ stashFabricId: linen.id }, { stashFabricId: cotton.id }] },
+    }));
+    expect(project).toMatchObject({ cardPhotoEntryId: null, cardPhotoFabricId: null });
+    const notePhoto = `/objects/sewing-notes/${project.id}/${randomUUID()}`;
+
+    const upload = await read(await request(`/sewing-projects/${project.id}/entry-photo-upload`, {
+      method: "POST", user: ownerA, body: { name: "darts.jpg", size: 1000, contentType: "image/jpeg" },
+    }));
+    expect(upload.photoPath).toMatch(new RegExp(`^/objects/sewing-notes/${project.id}/`));
+    expect((await request(`/sewing-projects/${project.id}/entry-photo-upload`, {
+      method: "POST", user: ownerB, body: { name: "darts.jpg", size: 1000, contentType: "image/jpeg" },
+    })).status).toBe(404);
+
+    const otherProject = await read(await request("/sewing-projects", { method: "POST", user: ownerA, body: { title: "Other" } }));
+    const wrongPhoto = await request(`/sewing-projects/${project.id}/entries`, {
+      method: "POST", user: ownerA, body: { notes: "Darts", photoPath: `/objects/sewing-notes/${otherProject.id}/${randomUUID()}` },
+    });
+    expect(wrongPhoto.status).toBe(400);
+
+    const withPhoto = await read(await request(`/sewing-projects/${project.id}/entries`, {
+      method: "POST", user: ownerA, body: { notes: "Sewed the darts", photoPath: notePhoto },
+    }));
+    expect(withPhoto.photoPath).toBe(notePhoto);
+    const plain = await read(await request(`/sewing-projects/${project.id}/entries`, {
+      method: "POST", user: ownerA, body: { notes: "Pressed the seams" },
+    }));
+    expect(plain.photoPath).toBeNull();
+
+    const photoView = await request(`/sewing-projects/${project.id}/entries/${withPhoto.id}/photo`, { user: ownerA });
+    expect(photoView.status).toBe(302);
+    expect((await request(`/sewing-projects/${project.id}/entries/${withPhoto.id}/photo`, { user: ownerB })).status).toBe(404);
+    expect((await request(`/sewing-projects/${project.id}/entries/${plain.id}/photo`, { user: ownerA })).status).toBe(404);
+
+    const cardPhoto = (body: unknown, user = ownerA) => request(`/sewing-projects/${project.id}/card-photo`, { method: "PUT", user, body });
+    expect((await cardPhoto({ cardPhotoEntryId: plain.id, cardPhotoFabricId: null })).status).toBe(400);
+    expect((await cardPhoto({ cardPhotoEntryId: withPhoto.id, cardPhotoFabricId: cotton.id })).status).toBe(400);
+    expect((await cardPhoto({ cardPhotoEntryId: withPhoto.id, cardPhotoFabricId: null }, ownerB)).status).toBe(404);
+    const strangerFabric = await addFabric(ownerB);
+    expect((await cardPhoto({ cardPhotoEntryId: null, cardPhotoFabricId: strangerFabric.id })).status).toBe(400);
+
+    const before = await read(await request(`/sewing-projects/${project.id}`, { user: ownerA }));
+    expect((await cardPhoto({ cardPhotoEntryId: withPhoto.id, cardPhotoFabricId: null })).status).toBe(200);
+    const picked = await read(await request(`/sewing-projects/${project.id}`, { user: ownerA }));
+    expect(picked).toMatchObject({ cardPhotoEntryId: withPhoto.id, cardPhotoFabricId: null });
+    expect(picked.updatedAt).toBe(before.updatedAt);
+
+    expect((await cardPhoto({ cardPhotoEntryId: null, cardPhotoFabricId: cotton.id })).status).toBe(200);
+    expect(await read(await request(`/sewing-projects/${project.id}`, { user: ownerA }))).toMatchObject({ cardPhotoEntryId: null, cardPhotoFabricId: cotton.id });
+
+    // Taking the fabric off the project falls back to the first fabric's print.
+    await request(`/sewing-projects/${project.id}`, { method: "PATCH", user: ownerA, body: { fabrics: [{ stashFabricId: linen.id }] } });
+    expect(await read(await request(`/sewing-projects/${project.id}`, { user: ownerA }))).toMatchObject({ cardPhotoFabricId: null });
+
+    // Removing the photo from the picked note takes it off the card and deletes the stored photo.
+    await cardPhoto({ cardPhotoEntryId: withPhoto.id, cardPhotoFabricId: null });
+    const edited = await read(await request(`/sewing-projects/${project.id}/entries/${withPhoto.id}`, {
+      method: "PATCH", user: ownerA, body: { notes: "Sewed the darts", photoPath: null },
+    }));
+    expect(edited.photoPath).toBeNull();
+    expect(deletedPhotos).toContain(notePhoto.slice("/objects/".length));
+    expect(await read(await request(`/sewing-projects/${project.id}`, { user: ownerA }))).toMatchObject({ cardPhotoEntryId: null });
+
+    // Deleting a note or the project deletes its stored photo.
+    const second = `/objects/sewing-notes/${project.id}/${randomUUID()}`;
+    const third = `/objects/sewing-notes/${project.id}/${randomUUID()}`;
+    const noteToDelete = await read(await request(`/sewing-projects/${project.id}/entries`, { method: "POST", user: ownerA, body: { notes: "Hem", photoPath: second } }));
+    await request(`/sewing-projects/${project.id}/entries`, { method: "POST", user: ownerA, body: { notes: "Buttons", photoPath: third } });
+    expect((await request(`/sewing-projects/${project.id}/entries/${noteToDelete.id}`, { method: "DELETE", user: ownerA })).status).toBe(204);
+    expect(deletedPhotos).toContain(second.slice("/objects/".length));
+    expect((await request(`/sewing-projects/${project.id}`, { method: "DELETE", user: ownerA })).status).toBe(204);
+    expect(deletedPhotos).toContain(third.slice("/objects/".length));
+    await request(`/sewing-projects/${otherProject.id}`, { method: "DELETE", user: ownerA });
+  });
 });

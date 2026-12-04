@@ -14,4 +14,9 @@ export interface SaveSewingProjectEntry {
   notes: string;
   /** When the note was written. Leave out for now (new notes) or to keep the date. */
   createdAt?: Date;
+  /**
+     * A photo uploaded for this project's notes. Leave out to keep the photo, null removes it.
+     * @nullable
+     */
+  photoPath?: string | null;
 }

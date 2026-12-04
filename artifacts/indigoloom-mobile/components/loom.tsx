@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useColors, useRoomColors } from '@/hooks/useColors';
 import { BoardTile } from '@/components/paper';
+import { PrivatePhoto } from '@/components/PrivatePhoto';
 import { StarButton } from '@/components/StarButton';
 
 export const fonts = {
@@ -169,6 +170,9 @@ export function StatusChip({ status }: { status: ProjectStatus }) {
 
 // A project on a board (#120): its name in a craft font, pinned at a slight
 // tilt, with the status underneath.
+// A photo fills the whole tile on a board.
+const tilePhoto = { width: '100%' as const, height: '100%' as const, marginTop: 0, borderRadius: 0 };
+
 export function ProjectCard({ project }: { project: Project }) {
   const colors = useColors();
   const showPercent = project.status !== 'completed' && project.completionPercent > 0;
@@ -178,6 +182,7 @@ export function ProjectCard({ project }: { project: Project }) {
       craft={project.craft === 'knitting' ? 'knitting' : 'crochet'}
       status={statusLabels[project.status]}
       detail={showPercent ? `${project.completionPercent}%` : undefined}
+      art={project.cardPhotoEntryId ? <PrivatePhoto path={`/api/projects/${project.id}/progress/${project.cardPhotoEntryId}/photo`} style={tilePhoto} label={project.title} /> : undefined}
       star={<StarButton project={project} />}
       onPress={() => router.push({ pathname: '/projects/[id]', params: { id: project.id } })}
       colors={colors}

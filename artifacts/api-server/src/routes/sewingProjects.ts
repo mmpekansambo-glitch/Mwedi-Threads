@@ -1,15 +1,23 @@
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
-import { Router, type IRouter, type Response } from "express";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { Router, type IRouter, type Request, type Response } from "express";
 import {
   AddSewingProjectEntryBody,
   AddSewingProjectEntryParams,
   CreateSewingProjectBody,
   DeleteSewingProjectEntryParams,
   DeleteSewingProjectParams,
+  GetSewingEntryPhotoParams,
   GetSewingOverviewResponse,
   GetSewingProjectParams,
   GetSewingProjectResponse,
   GetSewingProjectsQueryParams,
+  RequestSewingEntryPhotoUploadBody,
+  RequestSewingEntryPhotoUploadParams,
+  RequestSewingEntryPhotoUploadResponse,
+  SetSewingProjectCardPhotoBody,
+  SetSewingProjectCardPhotoParams,
+  SetSewingProjectCardPhotoResponse,
   SetSewingProjectTotalsBody,
   SetSewingProjectTotalsParams,
   SetSewingProjectTotalsResponse,
@@ -34,6 +42,7 @@ import {
   type SewingProjectEntry,
 } from "@workspace/db";
 import { requireAuth } from "../middlewares/requireAuth";
+import { deleteStoredObject, signedObjectUrl, storageLocation } from "../lib/objectStorage";
 import { recordCraftActivity } from "../lib/craftActivity";
 import { checkFabricLinks, checkMachineSettings, checkToolIds, fabricTypeCounts, sewingStages, stashLength, statusChanges, type MachineSetting } from "../lib/sewingProjects";
 import { serializeFabric } from "./fabricStash";
@@ -48,6 +57,24 @@ function getOwnerId(res: Response): string {
 
 function tidyText(value: string | null | undefined): string | null {
   return value?.trim() || null;
+}
+
+const allowedPhotoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const maxPhotoSize = 10 * 1024 * 1024;
+
+// Note photos live under sewing-notes/<project id>/, so a note can only use a
+// photo uploaded for its own project.
+function isNotePhotoPath(projectId: string, photoPath: string): boolean {
+  return new RegExp(`^/objects/sewing-notes/${projectId}/[0-9a-f-]{36}$`, "i").test(photoPath);
+}
+
+async function removeStoredNotePhoto(req: Request, projectId: string, photoPath: string): Promise<void> {
+  if (!photoPath.startsWith(`/objects/sewing-notes/${projectId}/`)) return;
+  try {
+    await deleteStoredObject(photoPath.slice("/objects/".length));
+  } catch (error) {
+    req.log.error({ err: error, projectId, photoPath }, "Could not delete stored sewing note photo");
+  }
 }
 
 function serializeEntry(entry: SewingProjectEntry) {
@@ -105,12 +132,17 @@ async function withFabrics(projects: SewingProject[]) {
     const { ownerId: _ownerId, ...rest } = project;
     // A linked pattern's name and designer come from the pattern stash.
     const pattern = patterns.find((item) => item.id === project.patternId);
+    const projectEntries = entries.filter((entry) => entry.projectId === project.id);
+    const projectLinks = links.filter(({ link }) => link.projectId === project.id);
+    // Only a choice that still has a photo counts; otherwise the card shows
+    // the first fabric's print, as before the maker picked.
+    const cardEntry = projectEntries.find((entry) => entry.id === project.cardPhotoEntryId && entry.photoPath);
+    const cardFabric = projectLinks.find(({ fabric }) => fabric.id === project.cardPhotoFabricId && fabric.photoPaths.length > 0);
     const parsed = GetSewingProjectResponse.parse({
       ...rest,
       patternName: pattern ? pattern.name : project.patternName,
       patternDesigner: pattern ? pattern.designer : project.patternDesigner,
-      fabrics: links
-        .filter(({ link }) => link.projectId === project.id)
+      fabrics: projectLinks
         .map(({ link, fabric }) => ({
           stashFabricId: link.stashFabricId,
           amountUsed: link.amountUsed,
@@ -120,7 +152,9 @@ async function withFabrics(projects: SewingProject[]) {
       machineSettings: settings
         .filter((setting) => setting.projectId === project.id)
         .map(({ id: _id, projectId: _projectId, position: _position, ...setting }) => setting),
-      entries: entries.filter((entry) => entry.projectId === project.id).map(serializeEntry),
+      entries: projectEntries.map(serializeEntry),
+      cardPhotoEntryId: cardEntry?.id ?? null,
+      cardPhotoFabricId: cardEntry ? null : cardFabric?.fabric.id ?? null,
     });
     // The schema reads dates as Date; send the plain YYYY-MM-DD date back.
     return { ...parsed, completedAt: project.completedAt };
@@ -392,14 +426,25 @@ router.delete("/sewing-projects/:sewingProjectId", requireAuth, async (req, res)
     res.status(400).json({ error: "Invalid project ID." });
     return;
   }
+  const project = await findOwn(getOwnerId(res), params.data.sewingProjectId);
+  if (!project) {
+    res.status(404).json({ error: "Project not found." });
+    return;
+  }
+  const photos = await db
+    .select({ photoPath: sewingProjectEntriesTable.photoPath })
+    .from(sewingProjectEntriesTable)
+    .where(and(eq(sewingProjectEntriesTable.projectId, project.id), isNotNull(sewingProjectEntriesTable.photoPath)));
   const [deleted] = await db
     .delete(sewingProjectsTable)
-    .where(and(eq(sewingProjectsTable.id, params.data.sewingProjectId), eq(sewingProjectsTable.ownerId, getOwnerId(res))))
+    .where(and(eq(sewingProjectsTable.id, project.id), eq(sewingProjectsTable.ownerId, getOwnerId(res))))
     .returning({ id: sewingProjectsTable.id });
   if (!deleted) {
     res.status(404).json({ error: "Project not found." });
     return;
   }
+  // The notes are gone, so their photos can no longer be reached.
+  for (const { photoPath } of photos) if (photoPath) await removeStoredNotePhoto(req, project.id, photoPath);
   res.sendStatus(204);
 });
 
@@ -451,9 +496,14 @@ router.post("/sewing-projects/:sewingProjectId/entries", requireAuth, async (req
     res.status(404).json({ error: "Project not found." });
     return;
   }
+  const photoPath = parsed.data.photoPath ?? null;
+  if (photoPath && !isNotePhotoPath(project.id, photoPath)) {
+    res.status(400).json({ error: "The photo must belong to this project." });
+    return;
+  }
   const [entry] = await db
     .insert(sewingProjectEntriesTable)
-    .values({ projectId: project.id, notes, ...(parsed.data.createdAt ? { createdAt: parsed.data.createdAt } : {}) })
+    .values({ projectId: project.id, notes, photoPath, ...(parsed.data.createdAt ? { createdAt: parsed.data.createdAt } : {}) })
     .returning();
   await recordCraftActivity(getOwnerId(res), "sewing", entry.createdAt);
   res.status(201).json(serializeEntry(entry));
@@ -486,11 +536,24 @@ router.patch("/sewing-projects/:sewingProjectId/entries/:entryId", requireAuth, 
     res.status(404).json({ error: "Note not found." });
     return;
   }
+  // Left out keeps the photo, null removes it, and a new path replaces it.
+  const { photoPath } = parsed.data;
+  if (photoPath && photoPath !== entry.photoPath && !isNotePhotoPath(entry.projectId, photoPath)) {
+    res.status(400).json({ error: "The photo must belong to this project." });
+    return;
+  }
   const [updated] = await db
     .update(sewingProjectEntriesTable)
-    .set({ notes, ...(parsed.data.createdAt ? { createdAt: parsed.data.createdAt } : {}) })
+    .set({
+      notes,
+      ...(photoPath !== undefined ? { photoPath } : {}),
+      ...(parsed.data.createdAt ? { createdAt: parsed.data.createdAt } : {}),
+    })
     .where(eq(sewingProjectEntriesTable.id, entry.id))
     .returning();
+  if (photoPath !== undefined && entry.photoPath && photoPath !== entry.photoPath) {
+    await removeStoredNotePhoto(req, entry.projectId, entry.photoPath);
+  }
   res.json(serializeEntry(updated));
 });
 
@@ -506,7 +569,102 @@ router.delete("/sewing-projects/:sewingProjectId/entries/:entryId", requireAuth,
     return;
   }
   await db.delete(sewingProjectEntriesTable).where(eq(sewingProjectEntriesTable.id, entry.id));
+  if (entry.photoPath) await removeStoredNotePhoto(req, entry.projectId, entry.photoPath);
   res.sendStatus(204);
+});
+
+router.post("/sewing-projects/:sewingProjectId/entry-photo-upload", requireAuth, async (req, res): Promise<void> => {
+  const params = RequestSewingEntryPhotoUploadParams.safeParse(req.params);
+  const parsed = RequestSewingEntryPhotoUploadBody.safeParse(req.body);
+  if (!params.success || !parsed.success || !allowedPhotoTypes.has(parsed.data.contentType) || parsed.data.size > maxPhotoSize) {
+    res.status(400).json({ error: "Choose a JPEG, PNG, or WebP photo up to 10 MB." });
+    return;
+  }
+  const project = await findOwn(getOwnerId(res), params.data.sewingProjectId);
+  if (!project) {
+    res.status(404).json({ error: "Project not found." });
+    return;
+  }
+  try {
+    const relativePath = `sewing-notes/${project.id}/${randomUUID()}`;
+    const { bucketName, objectName } = storageLocation(relativePath);
+    const uploadURL = await signedObjectUrl(bucketName, objectName, "PUT");
+    res.json(RequestSewingEntryPhotoUploadResponse.parse({ uploadURL, photoPath: `/objects/${relativePath}` }));
+  } catch (error) {
+    req.log.error({ err: error, projectId: project.id }, "Could not create sewing note photo upload URL");
+    res.status(500).json({ error: "Could not prepare the photo upload." });
+  }
+});
+
+router.get("/sewing-projects/:sewingProjectId/entries/:entryId/photo", requireAuth, async (req, res): Promise<void> => {
+  const params = GetSewingEntryPhotoParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Invalid note photo request." });
+    return;
+  }
+  const entry = await findOwnEntry(getOwnerId(res), params.data.sewingProjectId, params.data.entryId);
+  if (!entry?.photoPath || !isNotePhotoPath(entry.projectId, entry.photoPath)) {
+    res.status(404).json({ error: "Note photo not found." });
+    return;
+  }
+  try {
+    const { bucketName, objectName } = storageLocation(entry.photoPath.slice("/objects/".length));
+    res.redirect(302, await signedObjectUrl(bucketName, objectName, "GET"));
+  } catch (error) {
+    req.log.error({ err: error, entryId: entry.id }, "Could not serve sewing note photo");
+    res.status(500).json({ error: "Could not load the note photo." });
+  }
+});
+
+// The maker picks what the card shows: one of the project's note photos or
+// one of its fabrics' prints. Sending both as null goes back to the first
+// fabric's print. Leaves updatedAt alone so the projects list keeps its order.
+router.put("/sewing-projects/:sewingProjectId/card-photo", requireAuth, async (req, res): Promise<void> => {
+  const params = SetSewingProjectCardPhotoParams.safeParse(req.params);
+  const body = SetSewingProjectCardPhotoBody.safeParse(req.body);
+  if (!params.success || !body.success || (body.data.cardPhotoEntryId && body.data.cardPhotoFabricId)) {
+    res.status(400).json({ error: "Choose one photo for the card." });
+    return;
+  }
+  const ownerId = getOwnerId(res);
+  const project = await findOwn(ownerId, params.data.sewingProjectId);
+  if (!project) {
+    res.status(404).json({ error: "Project not found." });
+    return;
+  }
+  const { cardPhotoEntryId, cardPhotoFabricId } = body.data;
+  if (cardPhotoEntryId) {
+    const [entry] = await db
+      .select({ id: sewingProjectEntriesTable.id })
+      .from(sewingProjectEntriesTable)
+      .where(and(
+        eq(sewingProjectEntriesTable.id, cardPhotoEntryId),
+        eq(sewingProjectEntriesTable.projectId, project.id),
+        isNotNull(sewingProjectEntriesTable.photoPath),
+      ));
+    if (!entry) {
+      res.status(400).json({ error: "Choose a note of this project that has a photo." });
+      return;
+    }
+  }
+  if (cardPhotoFabricId) {
+    const [link] = await db
+      .select({ id: sewingProjectFabricsTable.id })
+      .from(sewingProjectFabricsTable)
+      .where(and(
+        eq(sewingProjectFabricsTable.projectId, project.id),
+        eq(sewingProjectFabricsTable.stashFabricId, cardPhotoFabricId),
+      ));
+    if (!link) {
+      res.status(400).json({ error: "Choose a fabric this project uses." });
+      return;
+    }
+  }
+  await db
+    .update(sewingProjectsTable)
+    .set({ cardPhotoEntryId, cardPhotoFabricId, updatedAt: sql`${sewingProjectsTable.updatedAt}` })
+    .where(and(eq(sewingProjectsTable.id, project.id), eq(sewingProjectsTable.ownerId, ownerId)));
+  res.json(SetSewingProjectCardPhotoResponse.parse({ cardPhotoEntryId, cardPhotoFabricId }));
 });
 
 router.get("/sewing-overview", requireAuth, async (_req, res): Promise<void> => {

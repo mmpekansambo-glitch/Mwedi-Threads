@@ -6,6 +6,7 @@ import { Feather } from '@expo/vector-icons';
 import { LoomText, StatusChip, fonts } from '@/components/loom';
 import { FabricPhoto, fabricUnits } from '@/components/FabricFields';
 import { BoardTile } from '@/components/paper';
+import { PrivatePhoto } from '@/components/PrivatePhoto';
 import { ITEM_HEIGHT, Wheel } from '@/components/ProjectDateField';
 import { useSewingColors } from '@/hooks/useColors';
 
@@ -57,11 +58,26 @@ export function StageTrack({ project }: { project: Pick<SewingProject, 'stage' |
   );
 }
 
-// A sewing project on a board (#120): its first fabric's photo, or its name
-// in a sewing font, with the stage underneath.
+// A sewing project on a board (#120): its card photo, or its name in a
+// sewing font, with the stage underneath.
+// The picture on a sewing project's card: the note photo or fabric the maker
+// picked, or the first fabric's print until they pick one. Undefined leaves
+// the name in a sewing font.
+export function SewingCardArt({ project, style }: { project: SewingProject; style: { width: number | '100%'; height: number | '100%' } }) {
+  if (project.cardPhotoEntryId) {
+    return <PrivatePhoto path={`/api/sewing-projects/${project.id}/entries/${project.cardPhotoEntryId}/photo`} style={{ ...style, marginTop: 0, borderRadius: 0 }} label={project.title} />;
+  }
+  const fabric = project.fabrics.find((item) => item.stashFabricId === project.cardPhotoFabricId)?.fabric ?? project.fabrics[0]?.fabric;
+  return fabric && fabric.photoCount !== 0 ? <FabricPhoto fabric={fabric} index={0} style={style} /> : null;
+}
+
+export function sewingCardHasArt(project: SewingProject) {
+  const fabric = project.fabrics.find((item) => item.stashFabricId === project.cardPhotoFabricId)?.fabric ?? project.fabrics[0]?.fabric;
+  return Boolean(project.cardPhotoEntryId) || Boolean(fabric && fabric.photoCount !== 0);
+}
+
 export function SewingProjectCard({ project }: { project: SewingProject }) {
   const colors = useSewingColors();
-  const first = project.fabrics[0]?.fabric;
   const status = project.status === 'completed' ? 'Finished' : project.status === 'planning' ? 'Planning' : project.status === 'paused' ? 'On pause' : sewingStages[stageIndex(project.stage)]?.label ?? 'In progress';
   return (
     <BoardTile
@@ -69,7 +85,7 @@ export function SewingProjectCard({ project }: { project: SewingProject }) {
       craft="sewing"
       status={status}
       detail={project.sizeMade ? `Size ${project.sizeMade}` : undefined}
-      art={first && first.photoCount !== 0 ? <FabricPhoto fabric={first} index={0} style={{ width: '100%', height: '100%' }} /> : undefined}
+      art={sewingCardHasArt(project) ? <SewingCardArt project={project} style={{ width: '100%', height: '100%' }} /> : undefined}
       onPress={() => router.push({ pathname: '/sewing/[id]', params: { id: project.id } })}
       colors={colors}
       testID={`sewing-card-${project.id}`}

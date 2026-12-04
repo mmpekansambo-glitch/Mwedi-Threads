@@ -6,17 +6,18 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getGetSewingOverviewQueryKey, getGetSewingProjectQueryKey, getGetSewingProjectsQueryKey, getGetStashFabricsQueryKey,
-  setSewingProjectTotals, useDeleteSewingProject, useGetSewingProject, useUpdateSewingProject, useUpdateStashFabric,
+  setSewingProjectCardPhoto, setSewingProjectTotals, useDeleteSewingProject, useGetSewingProject, useUpdateSewingProject, useUpdateStashFabric,
 } from '@workspace/api-client-react';
 import type { ProjectStatus, ProjectTotals, SewingProject, SewingStage, StashFabric } from '@workspace/api-client-react';
 import { UsedUpNudge, fabricArchive, fabricUsedUp } from '@/components/ArchiveNudge';
 import { ErrorState, LoadingState, LoomButton, LoomText, SignedInGate, StatusChip, fonts } from '@/components/loom';
 import { FabricPhoto, fabricName } from '@/components/FabricFields';
-import { MachineSettingsList, amountLeft, fabricAmount, needleLabel, sewingStages, stageChange, stageIndex } from '@/components/SewingFields';
+import { MachineSettingsList, SewingCardArt, sewingCardHasArt, amountLeft, fabricAmount, needleLabel, sewingStages, stageChange, stageIndex } from '@/components/SewingFields';
 import { ToolThumb, toolDetails } from '@/components/SewingTools';
 import { NeedsPhotoTag } from '@/components/SewingSupplies';
 import { ColorDot, generalColors } from '@/components/YarnFields';
 import { SewingJournal } from '@/components/SewingJournal';
+import { CardPhotoButton } from '@/components/ProgressNote';
 import { FinishUpPrompt, HoursRow, SpendRow } from '@/components/ProjectTotals';
 import { useCrafts } from '@/components/Crafts';
 import { BarAction, FloatingBar, NameTile, PinnedSwatch } from '@/components/paper';
@@ -112,6 +113,16 @@ function SewingProjectView({ project }: { project: SewingProject }) {
     void client.invalidateQueries({ queryKey: getGetSewingProjectsQueryKey() });
     void client.invalidateQueries({ queryKey: getGetSewingOverviewQueryKey() });
   };
+  const [cardMessage, setCardMessage] = useState('');
+  // Puts a fabric's print on the project card, or takes it off.
+  const pickCardFabric = (fabricId: string | null) => {
+    setCardMessage('');
+    setSewingProjectCardPhoto(project.id, { cardPhotoEntryId: null, cardPhotoFabricId: fabricId }).then(() => {
+      void client.invalidateQueries({ queryKey: getGetSewingProjectQueryKey(project.id) });
+      void client.invalidateQueries({ queryKey: getGetSewingProjectsQueryKey() });
+      void client.invalidateQueries({ queryKey: getGetSewingOverviewQueryKey() });
+    }, () => setCardMessage('We could not change the card photo. Please try again.'));
+  };
   const change = (data: { stage?: SewingStage; status?: ProjectStatus }) => update.mutate({ sewingProjectId: project.id, data }, { onSuccess: refresh });
   const pickStage = (stage: SewingStage) => change(stageChange(project, stage));
   const deleteProject = () => remove.mutate({ sewingProjectId: project.id }, {
@@ -156,8 +167,8 @@ function SewingProjectView({ project }: { project: SewingProject }) {
             </View>
           </View>
           <PinnedSwatch colors={colors} tilt={2} pin={3} style={styles.pinned}>
-            {project.fabrics[0]?.fabric && project.fabrics[0].fabric.photoCount !== 0
-              ? <FabricPhoto fabric={project.fabrics[0].fabric} index={0} style={{ width: 92, height: 92 }} />
+            {sewingCardHasArt(project)
+              ? <SewingCardArt project={project} style={{ width: 92, height: 92 }} />
               : <NameTile name={project.title} craft="sewing" size={92} />}
           </PinnedSwatch>
         </View>
@@ -219,10 +230,12 @@ function SewingProjectView({ project }: { project: SewingProject }) {
               <LoomText style={{ color: colors.foreground, fontFamily: fonts.semibold, fontSize: 16 }}>{fabricName(item.fabric)}</LoomText>
               {item.fabric.photoCount === 0 ? <NeedsPhotoTag /> : null}
               {item.amountUsed !== null ? <LoomText style={{ color: colors.primaryText, fontSize: 14, fontFamily: fonts.semibold }}>Uses {fabricAmount(item.amountUsed, item.fabric.unit)}</LoomText> : null}
+              {item.fabric.photoCount !== 0 ? <CardPhotoButton sewing chosen={project.cardPhotoFabricId === item.stashFabricId} onPress={() => pickCardFabric(project.cardPhotoFabricId === item.stashFabricId ? null : item.stashFabricId)} testID={`button-card-fabric-${item.stashFabricId}`} /> : null}
             </View>
             <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
           </Pressable>
         ))}
+        {cardMessage ? <LoomText accessibilityRole="alert" style={{ color: colors.destructive, fontSize: 15, marginBottom: 8 }}>{cardMessage}</LoomText> : null}
         {project.tools.length ? <LoomText style={[styles.supplyGroup, { color: colors.primaryText }]}>NOTIONS AND TOOLS</LoomText> : null}
         {project.tools.map((tool) => (
           <Pressable key={tool.id} accessibilityRole="button" onPress={() => router.push({ pathname: '/tools/[id]', params: { id: tool.id } })} style={[styles.fabric, { backgroundColor: colors.card, borderColor: colors.border }]} testID={`project-tool-${tool.id}`}>

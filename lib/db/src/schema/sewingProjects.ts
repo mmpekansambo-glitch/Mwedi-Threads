@@ -84,6 +84,12 @@ export const sewingProjectsTable = pgTable("sewing_projects", {
   totalSpendCents: integer("total_spend_cents"),
   // Total hours the project took, in half-hour steps, logged once it's finished.
   hoursSpent: doublePrecision("hours_spent"),
+  // The card photo the maker chose: one of the project's note photos, or the
+  // print of one of its fabrics. At most one is set. The API only shows a
+  // choice that still has a photo, so a deleted note or unlinked fabric
+  // falls back to the first fabric's print.
+  cardPhotoEntryId: uuid("card_photo_entry_id"),
+  cardPhotoFabricId: uuid("card_photo_fabric_id"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -144,6 +150,8 @@ export const sewingProjectEntriesTable = pgTable("sewing_project_entries", {
     .notNull()
     .references(() => sewingProjectsTable.id, { onDelete: "cascade" }),
   notes: text("notes").notNull(),
+  // Optional private photo, stored under sewing-notes/<project id>/.
+  photoPath: text("photo_path"),
   // When the note was written; the maker can move it to another day.
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

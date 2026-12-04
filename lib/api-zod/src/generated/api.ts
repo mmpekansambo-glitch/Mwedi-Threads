@@ -45,6 +45,7 @@ export const GetDashboardResponse = zod.object({
   "completedProjects": zod.number().int(),
   "recentProjects": zod.array(zod.object({
   "id": zod.string().uuid(),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The progress note whose photo the maker chose for the project\'s card, if any'),
   "title": zod.string(),
   "craft": zod.enum(['knitting', 'crochet']),
   "status": zod.enum(['planning', 'in_progress', 'paused', 'completed']),
@@ -152,6 +153,7 @@ export const getProjectsResponseHoursSpentMin = 0;
 
 export const GetProjectsResponseItem = zod.object({
   "id": zod.string().uuid(),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The progress note whose photo the maker chose for the project\'s card, if any'),
   "title": zod.string(),
   "craft": zod.enum(['knitting', 'crochet']),
   "status": zod.enum(['planning', 'in_progress', 'paused', 'completed']),
@@ -289,6 +291,7 @@ export const createProjectResponseHoursSpentMin = 0;
 
 export const CreateProjectResponse = zod.object({
   "id": zod.string().uuid(),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The progress note whose photo the maker chose for the project\'s card, if any'),
   "title": zod.string(),
   "craft": zod.enum(['knitting', 'crochet']),
   "status": zod.enum(['planning', 'in_progress', 'paused', 'completed']),
@@ -384,6 +387,7 @@ export const getProjectResponseTwoProgressItemCompletionPercentMax = 100;
 
 export const GetProjectResponse = zod.object({
   "id": zod.string().uuid(),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The progress note whose photo the maker chose for the project\'s card, if any'),
   "title": zod.string(),
   "craft": zod.enum(['knitting', 'crochet']),
   "status": zod.enum(['planning', 'in_progress', 'paused', 'completed']),
@@ -540,6 +544,7 @@ export const updateProjectResponseHoursSpentMin = 0;
 
 export const UpdateProjectResponse = zod.object({
   "id": zod.string().uuid(),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The progress note whose photo the maker chose for the project\'s card, if any'),
   "title": zod.string(),
   "craft": zod.enum(['knitting', 'crochet']),
   "status": zod.enum(['planning', 'in_progress', 'paused', 'completed']),
@@ -679,6 +684,22 @@ export const setProjectTotalsResponseHoursSpentMultipleOf = 0.5;
 export const SetProjectTotalsResponse = zod.object({
   "totalSpendCents": zod.number().int().min(setProjectTotalsResponseTotalSpendCentsMin).max(setProjectTotalsResponseTotalSpendCentsMax).nullish().describe('What the maker spent, in cents of their chosen currency (null clears it)'),
   "hoursSpent": zod.number().min(setProjectTotalsResponseHoursSpentMin).max(setProjectTotalsResponseHoursSpentMax).multipleOf(setProjectTotalsResponseHoursSpentMultipleOf).nullish().describe('Total hours the project took, in half-hour steps (null clears it)')
+})
+
+
+/**
+ * @summary Choose which note photo the project's card shows (null goes back to the name tile)
+ */
+export const SetProjectCardPhotoParams = zod.object({
+  "projectId": zod.coerce.string().uuid()
+})
+
+export const SetProjectCardPhotoBody = zod.object({
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('A progress note of this project that has a photo, or null for the name tile')
+})
+
+export const SetProjectCardPhotoResponse = zod.object({
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('A progress note of this project that has a photo, or null for the name tile')
 })
 
 
@@ -1772,9 +1793,12 @@ export const GetSewingProjectsResponseItem = zod.object({
   "presserFoot": zod.union([zod.enum(['all_purpose', 'zipper', 'walking', 'buttonhole', 'blind_hem', 'rolled_hem', 'quarter_inch', 'open_toe', 'non_stick']),zod.null()]),
   "notes": zod.string().nullable()
 }).describe('One named set of machine settings, such as Seams or Topstitch')).describe('Named machine settings, in the order listed'),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The note whose photo the maker chose for the card, if any'),
+  "cardPhotoFabricId": zod.string().uuid().nullable().describe('The project fabric whose print the maker chose for the card, if any'),
   "entries": zod.array(zod.object({
   "id": zod.string().uuid(),
   "notes": zod.string(),
+  "photoPath": zod.string().nullable().describe('Private storage path of the note\'s photo, if any'),
   "createdAt": zod.coerce.date().describe('When the note was written'),
   "updatedAt": zod.coerce.date()
 })).describe('The project\'s notes journal, newest first'),
@@ -1926,9 +1950,12 @@ export const CreateSewingProjectResponse = zod.object({
   "presserFoot": zod.union([zod.enum(['all_purpose', 'zipper', 'walking', 'buttonhole', 'blind_hem', 'rolled_hem', 'quarter_inch', 'open_toe', 'non_stick']),zod.null()]),
   "notes": zod.string().nullable()
 }).describe('One named set of machine settings, such as Seams or Topstitch')).describe('Named machine settings, in the order listed'),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The note whose photo the maker chose for the card, if any'),
+  "cardPhotoFabricId": zod.string().uuid().nullable().describe('The project fabric whose print the maker chose for the card, if any'),
   "entries": zod.array(zod.object({
   "id": zod.string().uuid(),
   "notes": zod.string(),
+  "photoPath": zod.string().nullable().describe('Private storage path of the note\'s photo, if any'),
   "createdAt": zod.coerce.date().describe('When the note was written'),
   "updatedAt": zod.coerce.date()
 })).describe('The project\'s notes journal, newest first'),
@@ -2018,9 +2045,12 @@ export const GetSewingProjectResponse = zod.object({
   "presserFoot": zod.union([zod.enum(['all_purpose', 'zipper', 'walking', 'buttonhole', 'blind_hem', 'rolled_hem', 'quarter_inch', 'open_toe', 'non_stick']),zod.null()]),
   "notes": zod.string().nullable()
 }).describe('One named set of machine settings, such as Seams or Topstitch')).describe('Named machine settings, in the order listed'),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The note whose photo the maker chose for the card, if any'),
+  "cardPhotoFabricId": zod.string().uuid().nullable().describe('The project fabric whose print the maker chose for the card, if any'),
   "entries": zod.array(zod.object({
   "id": zod.string().uuid(),
   "notes": zod.string(),
+  "photoPath": zod.string().nullable().describe('Private storage path of the note\'s photo, if any'),
   "createdAt": zod.coerce.date().describe('When the note was written'),
   "updatedAt": zod.coerce.date()
 })).describe('The project\'s notes journal, newest first'),
@@ -2175,9 +2205,12 @@ export const UpdateSewingProjectResponse = zod.object({
   "presserFoot": zod.union([zod.enum(['all_purpose', 'zipper', 'walking', 'buttonhole', 'blind_hem', 'rolled_hem', 'quarter_inch', 'open_toe', 'non_stick']),zod.null()]),
   "notes": zod.string().nullable()
 }).describe('One named set of machine settings, such as Seams or Topstitch')).describe('Named machine settings, in the order listed'),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The note whose photo the maker chose for the card, if any'),
+  "cardPhotoFabricId": zod.string().uuid().nullable().describe('The project fabric whose print the maker chose for the card, if any'),
   "entries": zod.array(zod.object({
   "id": zod.string().uuid(),
   "notes": zod.string(),
+  "photoPath": zod.string().nullable().describe('Private storage path of the note\'s photo, if any'),
   "createdAt": zod.coerce.date().describe('When the note was written'),
   "updatedAt": zod.coerce.date()
 })).describe('The project\'s notes journal, newest first'),
@@ -2233,6 +2266,60 @@ export const SetSewingProjectTotalsResponse = zod.object({
 
 
 /**
+ * @summary Choose the note photo or fabric photo the project's card shows (both null goes back to the first fabric's print)
+ */
+export const SetSewingProjectCardPhotoParams = zod.object({
+  "sewingProjectId": zod.coerce.string().uuid()
+})
+
+export const SetSewingProjectCardPhotoBody = zod.object({
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('A note of this project that has a photo'),
+  "cardPhotoFabricId": zod.string().uuid().nullable().describe('A stash fabric this project uses; the card shows its print close-up')
+})
+
+export const SetSewingProjectCardPhotoResponse = zod.object({
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('A note of this project that has a photo'),
+  "cardPhotoFabricId": zod.string().uuid().nullable().describe('A stash fabric this project uses; the card shows its print close-up')
+})
+
+
+/**
+ * @summary Request a private upload URL for a sewing note photo
+ */
+export const RequestSewingEntryPhotoUploadParams = zod.object({
+  "sewingProjectId": zod.coerce.string().uuid()
+})
+
+export const requestSewingEntryPhotoUploadBodyNameMax = 255;
+
+export const requestSewingEntryPhotoUploadBodySizeMax = 10485760;
+
+
+
+export const RequestSewingEntryPhotoUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestSewingEntryPhotoUploadBodyNameMax),
+  "size": zod.number().int().min(1).max(requestSewingEntryPhotoUploadBodySizeMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp'])
+})
+
+export const RequestSewingEntryPhotoUploadResponse = zod.object({
+  "uploadURL": zod.string().url(),
+  "photoPath": zod.string()
+})
+
+
+/**
+ * @summary View a sewing note's photo
+ */
+export const GetSewingEntryPhotoParams = zod.object({
+  "sewingProjectId": zod.coerce.string().uuid(),
+  "entryId": zod.coerce.string().uuid()
+})
+
+export const GetSewingEntryPhotoResponse = zod.void()
+
+
+/**
  * @summary Add a dated note to a sewing project's journal
  */
 export const AddSewingProjectEntryParams = zod.object({
@@ -2245,12 +2332,14 @@ export const addSewingProjectEntryBodyNotesMax = 2000;
 
 export const AddSewingProjectEntryBody = zod.object({
   "notes": zod.string().min(1).max(addSewingProjectEntryBodyNotesMax),
-  "createdAt": zod.coerce.date().optional().describe('When the note was written. Leave out for now (new notes) or to keep the date.')
+  "createdAt": zod.coerce.date().optional().describe('When the note was written. Leave out for now (new notes) or to keep the date.'),
+  "photoPath": zod.string().nullish().describe('A photo uploaded for this project\'s notes. Leave out to keep the photo, null removes it.')
 })
 
 export const AddSewingProjectEntryResponse = zod.object({
   "id": zod.string().uuid(),
   "notes": zod.string(),
+  "photoPath": zod.string().nullable().describe('Private storage path of the note\'s photo, if any'),
   "createdAt": zod.coerce.date().describe('When the note was written'),
   "updatedAt": zod.coerce.date()
 })
@@ -2270,12 +2359,14 @@ export const updateSewingProjectEntryBodyNotesMax = 2000;
 
 export const UpdateSewingProjectEntryBody = zod.object({
   "notes": zod.string().min(1).max(updateSewingProjectEntryBodyNotesMax),
-  "createdAt": zod.coerce.date().optional().describe('When the note was written. Leave out for now (new notes) or to keep the date.')
+  "createdAt": zod.coerce.date().optional().describe('When the note was written. Leave out for now (new notes) or to keep the date.'),
+  "photoPath": zod.string().nullish().describe('A photo uploaded for this project\'s notes. Leave out to keep the photo, null removes it.')
 })
 
 export const UpdateSewingProjectEntryResponse = zod.object({
   "id": zod.string().uuid(),
   "notes": zod.string(),
+  "photoPath": zod.string().nullable().describe('Private storage path of the note\'s photo, if any'),
   "createdAt": zod.coerce.date().describe('When the note was written'),
   "updatedAt": zod.coerce.date()
 })
@@ -2383,9 +2474,12 @@ export const GetSewingOverviewResponse = zod.object({
   "presserFoot": zod.union([zod.enum(['all_purpose', 'zipper', 'walking', 'buttonhole', 'blind_hem', 'rolled_hem', 'quarter_inch', 'open_toe', 'non_stick']),zod.null()]),
   "notes": zod.string().nullable()
 }).describe('One named set of machine settings, such as Seams or Topstitch')).describe('Named machine settings, in the order listed'),
+  "cardPhotoEntryId": zod.string().uuid().nullable().describe('The note whose photo the maker chose for the card, if any'),
+  "cardPhotoFabricId": zod.string().uuid().nullable().describe('The project fabric whose print the maker chose for the card, if any'),
   "entries": zod.array(zod.object({
   "id": zod.string().uuid(),
   "notes": zod.string(),
+  "photoPath": zod.string().nullable().describe('Private storage path of the note\'s photo, if any'),
   "createdAt": zod.coerce.date().describe('When the note was written'),
   "updatedAt": zod.coerce.date()
 })).describe('The project\'s notes journal, newest first'),

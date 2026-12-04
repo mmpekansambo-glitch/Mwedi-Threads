@@ -131,6 +131,7 @@ describe.skipIf(!databaseUrl)("project authorization against PostgreSQL", () => 
         counter integer NOT NULL DEFAULT 0,
         total_spend_cents integer,
         hours_spent double precision,
+        card_photo_entry_id uuid,
         created_at timestamptz NOT NULL DEFAULT now(),
         updated_at timestamptz NOT NULL DEFAULT now()
       );
@@ -168,6 +169,11 @@ describe.skipIf(!databaseUrl)("project authorization against PostgreSQL", () => 
     vi.doMock("@workspace/db", async () => ({
       ...schema,
       db: getTestDb(),
+    }));
+    vi.doMock("../lib/objectStorage", () => ({
+      deleteStoredObject: async () => {},
+      signedObjectUrl: async () => "https://storage.test/signed",
+      storageLocation: () => ({ bucketName: "bucket", objectName: "object" }),
     }));
     const { default: projectsRouter } = await import("./projects");
     const app = express();
@@ -651,5 +657,59 @@ describe.skipIf(!databaseUrl)("project authorization against PostgreSQL", () => 
     // Then "Most-used yarn brand" shows Big Twist & Lion Brand, on 2 projects each.
     expect(dashboard.mostUsedYarnBrands).toEqual(["Big Twist", "Lion Brand"]);
     expect(dashboard.mostUsedYarnBrandProjects).toBe(2);
+  });
+  it("lets the maker pick a note photo for the card and drops it when the photo goes", async () => {
+    const [project] = await getTestDb()
+      .insert(projectsTable)
+      .values({ ownerId: ownerA, title: "Roxanne's blanket", craft: "crochet" })
+      .returning();
+    const addNote = async (notes: string, photo: boolean) => {
+      const [entry] = await getTestDb()
+        .insert(progressEntriesTable)
+        .values({ projectId: project.id, notes, completionPercent: 10, photoPath: photo ? `/objects/progress/${project.id}/${randomUUID()}` : null })
+        .returning();
+      return entry;
+    };
+    const first = await addNote("First squares", true);
+    const second = await addNote("Joined a row", true);
+    const noPhoto = await addNote("Counted squares", false);
+    const cardPhoto = (cardPhotoEntryId: string | null, user = ownerA) =>
+      request(`/projects/${project.id}/card-photo`, { method: "PUT", user, body: { cardPhotoEntryId } });
+    const cardOf = async () => ((await (await request(`/projects/${project.id}`, { user: ownerA })).json()) as { cardPhotoEntryId: string | null }).cardPhotoEntryId;
+
+    expect(await cardOf()).toBeNull();
+    expect((await cardPhoto(noPhoto.id)).status).toBe(400);
+    expect((await cardPhoto(progressBId)).status).toBe(400);
+    expect((await cardPhoto(first.id, ownerB)).status).toBe(404);
+
+    const before = await getTestDb().select({ updatedAt: projectsTable.updatedAt }).from(projectsTable).where(eq(projectsTable.id, project.id));
+    const saved = await cardPhoto(first.id);
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual({ cardPhotoEntryId: first.id });
+    expect(await cardOf()).toBe(first.id);
+    const after = await getTestDb().select({ updatedAt: projectsTable.updatedAt }).from(projectsTable).where(eq(projectsTable.id, project.id));
+    expect(after).toEqual(before);
+    const list = (await (await request("/projects", { user: ownerA })).json()) as Array<{ id: string; cardPhotoEntryId: string | null }>;
+    expect(list.find((item) => item.id === project.id)?.cardPhotoEntryId).toBe(first.id);
+
+    // Removing the picked note's photo goes back to the name tile.
+    expect((await request(`/projects/${project.id}/progress/${first.id}/photo`, { method: "DELETE", user: ownerA })).status).toBe(204);
+    expect(await cardOf()).toBeNull();
+
+    // So does editing the photo off the note, or deleting the note.
+    await cardPhoto(second.id);
+    await request(`/projects/${project.id}/progress/${second.id}`, { method: "PATCH", user: ownerA, body: { notes: "Joined a row", photoPath: null } });
+    expect(await cardOf()).toBeNull();
+    const third = await addNote("Border", true);
+    await cardPhoto(third.id);
+    expect((await request(`/projects/${project.id}/progress/${third.id}`, { method: "DELETE", user: ownerA })).status).toBe(204);
+    expect(await cardOf()).toBeNull();
+
+    // null takes the photo off the card.
+    const fourth = await addNote("Blocking", true);
+    await cardPhoto(fourth.id);
+    expect((await cardPhoto(null)).status).toBe(200);
+    expect(await cardOf()).toBeNull();
+    await getTestDb().delete(projectsTable).where(eq(projectsTable.id, project.id));
   });
 });
